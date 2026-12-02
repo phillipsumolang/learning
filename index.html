@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GARUDA CAT — Simulasi SKD CPNS &amp; Analitik Progress Nilai</title>
+  <meta
+    name="description"
+    content="Platform latihan soal SKD CPNS (TWK, TIU, TKP) berstandar CAT BKN lengkap dengan timer, pembahasan soal HOTS, dan grafik pemantauan progress nilai setiap ujian."
+  />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+
+  <link rel="stylesheet" href="./css/tokens.css" />
+  <link rel="stylesheet" href="./css/layout.css" />
+  <link rel="stylesheet" href="./css/components.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="site-header">
+      <div class="site-header__inner">
+        <button type="button" class="brand" id="brand-home-btn" aria-label="Kembali ke Beranda">
+          <span class="brand__mark" aria-hidden="true">CAT</span>
+          <span class="brand__text">
+            <span class="brand__title">Latihan SKD CPNS</span>
+            <span class="brand__subtitle">Simulasi CAT BKN &amp; Pemantau Progress Skor</span>
+          </span>
+        </button>
+
+        <nav class="main-nav" aria-label="Navigasi Utama">
+          <button type="button" class="main-nav__btn" id="nav-btn-home" aria-current="page">
+            Paket Latihan
+          </button>
+          <button type="button" class="main-nav__btn" id="nav-btn-progress">
+            <span>Progress &amp; Riwayat Nilai</span>
+            <span
+              id="nav-attempts-count"
+              class="tag tag--primary mono-num"
+              style="padding: 0.05rem 0.45rem; font-size: 0.7rem;"
+              hidden
+            ></span>
+          </button>
+          <button type="button" class="main-nav__btn" id="nav-btn-share-site">
+            Bagikan Link
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <main class="main-container" id="main-content">
+      <section id="view-home" class="view-section"></section>
+      <section id="view-exam" class="view-section" hidden></section>
+      <section id="view-review" class="view-section" hidden></section>
+      <section id="view-progress" class="view-section" hidden></section>
+    </main>
+
+    <footer class="site-footer">
+      Simulasi Latihan CAT SKD CPNS (TWK • TIU • TKP) — Seluruh progress nilai tersimpan otomatis di browser Anda.
+    </footer>
+  </div>
+
+  <div id="app-modal-backdrop" class="modal-backdrop" hidden></div>
+  <div id="app-toast-region" class="toast-region" aria-live="polite"></div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>

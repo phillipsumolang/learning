@@ -1,0 +1,355 @@
+/* ==========================================================================
+   Tata Letak Utama, Ruang Ujian CAT, dan Responsivitas
+   ========================================================================== */
+
+.app-shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+/* Header Navigasi Utama */
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background-color: hsla(42, 25%, 96%, 0.92);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.site-header__inner {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0.85rem var(--space-6);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  text-decoration: none;
+  color: var(--ink-primary);
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  text-align: left;
+}
+
+.brand__mark {
+  width: 38px;
+  height: 38px;
+  border-radius: var(--radius-md);
+  background-color: var(--ink-primary);
+  color: var(--ink-inverse);
+  display: grid;
+  place-items: center;
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: var(--text-sm);
+  letter-spacing: -0.03em;
+  box-shadow: var(--shadow-xs);
+  flex-shrink: 0;
+}
+
+.brand__text {
+  display: flex;
+  flex-direction: column;
+}
+
+.brand__title {
+  font-weight: 700;
+  font-size: var(--text-base);
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.brand__subtitle {
+  font-size: var(--text-xs);
+  color: var(--ink-muted);
+}
+
+.main-nav {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  background-color: var(--bg-subtle);
+  padding: 4px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+}
+
+.main-nav__btn {
+  border: none;
+  background: transparent;
+  color: var(--ink-secondary);
+  font-weight: 600;
+  font-size: var(--text-sm);
+  padding: 0.45rem 0.9rem;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: background-color var(--transition-fast), color var(--transition-fast), box-shadow var(--transition-fast);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.main-nav__btn:hover {
+  color: var(--ink-primary);
+}
+
+.main-nav__btn[aria-current="page"] {
+  background-color: var(--bg-surface);
+  color: var(--ink-primary);
+  box-shadow: var(--shadow-xs);
+}
+
+/* Kontainer Halaman Umum */
+.main-container {
+  flex: 1;
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: var(--space-8) var(--space-6) var(--space-12);
+}
+
+.view-section[hidden] {
+  display: none !important;
+}
+
+/* Header Halaman (Beranda / Progress / Review) */
+.page-intro {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-6);
+  margin-bottom: var(--space-8);
+  padding-bottom: var(--space-6);
+  border-bottom: 1px solid var(--border-subtle);
+  flex-wrap: wrap;
+}
+
+.page-intro__content {
+  max-width: 680px;
+}
+
+.page-intro__title {
+  font-size: clamp(1.5rem, 2.6vw, 2.05rem);
+  margin-bottom: var(--space-2);
+}
+
+.page-intro__desc {
+  color: var(--ink-secondary);
+  font-size: var(--text-base);
+}
+
+.page-intro__controls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+/* Grid Ringkasan Statistik Cepat */
+.metrics-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-4);
+  margin-bottom: var(--space-8);
+}
+
+/* Grid Paket Latihan */
+.section-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-bottom: var(--space-4);
+  flex-wrap: wrap;
+}
+
+.section-header__title {
+  font-size: var(--text-xl);
+}
+
+.section-header__meta {
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
+}
+
+.packages-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+  gap: var(--space-5);
+  margin-bottom: var(--space-10);
+}
+
+/* ==========================================================================
+   Tata Letak Ruang Ujian CAT (Fokus Penuh)
+   ========================================================================== */
+
+body.exam-mode .site-header {
+  display: none;
+}
+
+body.exam-mode .main-container {
+  max-width: 1320px;
+  padding: var(--space-5) var(--space-6) var(--space-8);
+}
+
+.cat-topbar {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  padding: var(--space-4) var(--space-5);
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-bottom: var(--space-5);
+  flex-wrap: wrap;
+}
+
+.cat-topbar__info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.cat-topbar__title {
+  font-size: var(--text-base);
+  font-weight: 700;
+}
+
+.cat-topbar__meta {
+  font-size: var(--text-xs);
+  color: var(--ink-muted);
+}
+
+.cat-topbar__right {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+}
+
+.cat-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 330px;
+  gap: var(--space-6);
+  align-items: start;
+}
+
+.cat-question-pane {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  padding: var(--space-6) var(--space-8);
+  box-shadow: var(--shadow-sm);
+}
+
+.cat-sidebar {
+  position: sticky;
+  top: var(--space-5);
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  padding: var(--space-5);
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+/* ==========================================================================
+   Tata Letak Halaman Progress & Analitik
+   ========================================================================== */
+
+.analytics-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  gap: var(--space-6);
+  margin-bottom: var(--space-8);
+  align-items: start;
+}
+
+/* Footer Sederhana */
+.site-footer {
+  border-top: 1px solid var(--border-subtle);
+  padding: var(--space-6);
+  text-align: center;
+  font-size: var(--text-xs);
+  color: var(--ink-muted);
+}
+
+body.exam-mode .site-footer {
+  display: none;
+}
+
+/* ==========================================================================
+   Responsivitas Tablet & Mobile
+   ========================================================================== */
+
+@media (max-width: 1024px) {
+  .metrics-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .cat-workspace {
+    grid-template-columns: 1fr;
+  }
+
+  .cat-sidebar {
+    position: static;
+  }
+
+  .analytics-split {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .site-header__inner {
+    padding: 0.75rem var(--space-4);
+  }
+
+  .main-nav {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .main-nav__btn {
+    flex: 1;
+    justify-content: center;
+    padding: 0.45rem 0.5rem;
+    font-size: var(--text-xs);
+  }
+
+  .main-container {
+    padding: var(--space-5) var(--space-4) var(--space-10);
+  }
+
+  body.exam-mode .main-container {
+    padding: var(--space-3) var(--space-3) var(--space-8);
+  }
+
+  .cat-question-pane {
+    padding: var(--space-5) var(--space-4);
+  }
+
+  .metrics-strip {
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-3);
+  }
+
+  .packages-grid {
+    grid-template-columns: 1fr;
+  }
+}
