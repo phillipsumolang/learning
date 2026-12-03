@@ -1,5 +1,10 @@
 import { evaluateSingleQuestion } from '../engine/scoring.js';
 import { saveActiveSession, clearActiveSession } from '../engine/storage.js';
+import {
+  getLiveSessionTiming,
+  checkpointSessionTiming,
+  resumeSessionTiming
+} from '../engine/timer.js';
 
 function escapeHtml(value) {
   return String(value ?? '')
@@ -21,12 +26,16 @@ export class ExamController {
   constructor({
     container,
     modalBackdrop,
+    openModal,
+    closeModal,
     onFinishExam,
     onExitWithoutSubmit,
     notify
   }) {
     this.container = container;
     this.modalBackdrop = modalBackdrop;
+    this.openModal = openModal;
+    this.closeModal = closeModal;
     this.onFinishExam = onFinishExam;
     this.onExitWithoutSubmit = onExitWithoutSubmit;
     this.notify = notify;
@@ -34,26 +43,39 @@ export class ExamController {
     this.session = null;
     this.questions = [];
     this.gridFilter = 'all'; // 'all' | 'blank' | 'flagged'
+    this.isMobileDrawerOpen = false;
     this.timerInterval = null;
     this.boundKeyHandler = this.handleKeyDown.bind(this);
+    this.boundPageHide = this.handlePageHide.bind(this);
+  }
+
+  isActive() {
+    return Boolean(this.session);
   }
 
   start(sessionData, resolvedQuestions) {
     this.stopTimer();
-    this.session = {
-      ...sessionData,
-      answers: { ...(sessionData.answers || {}) },
-      flagged: [...(sessionData.flagged || [])],
-      revealedIds: [...(sessionData.revealedIds || [])],
-      currentIndex: Number.isInteger(sessionData.currentIndex) ? sessionData.currentIndex : 0
-    };
+    const prepared = resumeSessionTiming(
+      {
+        ...sessionData,
+        answers: { ...(sessionData.answers || {}) },
+        flagged: [...(sessionData.flagged || [])],
+        revealedIds: [...(sessionData.revealedIds || [])],
+        currentIndex: Number.isInteger(sessionData.currentIndex) ? sessionData.currentIndex : 0
+      },
+      Date.now()
+    );
+
+    this.session = prepared;
     this.questions = resolvedQuestions;
     this.gridFilter = 'all';
+    this.isMobileDrawerOpen = false;
 
     document.body.classList.add('exam-mode');
     window.addEventListener('keydown', this.boundKeyHandler);
+    window.addEventListener('pagehide', this.boundPageHide);
 
-    this.persist();
+    this.persist({ pause: false });
     this.renderShell();
     this.renderActiveQuestion();
     this.renderGrid();
@@ -62,8 +84,10 @@ export class ExamController {
 
   cleanup() {
     this.stopTimer();
+    this.isMobileDrawerOpen = false;
     document.body.classList.remove('exam-mode');
     window.removeEventListener('keydown', this.boundKeyHandler);
+    window.removeEventListener('pagehide', this.boundPageHide);
   }
 
   stopTimer() {
@@ -73,19 +97,33 @@ export class ExamController {
     }
   }
 
-  persist() {
+  handlePageHide() {
     if (!this.session) return;
+    this.persist({ pause: true });
+  }
+
+  persist({ pause = false } = {}) {
+    if (!this.session) return;
+    checkpointSessionTiming(this.session, { pause }, Date.now());
     saveActiveSession(this.session);
+  }
+
+  pauseForNavigation() {
+    if (!this.session) return;
+    this.persist({ pause: true });
+    this.cleanup();
+    this.session = null;
+    this.notify('Sesi ujian dijeda & disimpan. Sisa waktu Anda aman dan dapat dilanjutkan dari Beranda.');
   }
 
   getElapsedSeconds() {
     if (!this.session) return 0;
-    return Math.max(1, Math.round((Date.now() - this.session.startedAtMs) / 1000));
+    return getLiveSessionTiming(this.session, Date.now()).elapsedSeconds;
   }
 
   getRemainingSeconds() {
     if (!this.session || this.session.mode === 'study') return null;
-    return Math.max(0, Math.ceil((this.session.endTimeMs - Date.now()) / 1000));
+    return getLiveSessionTiming(this.session, Date.now()).remainingSeconds;
   }
 
   startTimer() {
@@ -96,6 +134,7 @@ export class ExamController {
         const rem = this.getRemainingSeconds();
         if (rem !== null && rem <= 0) {
           this.stopTimer();
+          if (this.closeModal) this.closeModal();
           this.notify('Waktu pengerjaan telah habis. Jawaban Anda dikumpulkan otomatis.');
           this.finalizeExam();
         }
@@ -124,9 +163,36 @@ export class ExamController {
     }
   }
 
+  openMobileDrawer() {
+    this.isMobileDrawerOpen = true;
+    const sidebar = this.container.querySelector('#cat-sidebar-panel');
+    const backdrop = this.container.querySelector('#cat-drawer-backdrop');
+    const toggleBtn = this.container.querySelector('#btn-toggle-mobile-grid');
+    if (sidebar) sidebar.classList.add('is-drawer-open');
+    if (backdrop) backdrop.hidden = false;
+    if (toggleBtn) toggleBtn.setAttribute('aria-expanded', 'true');
+  }
+
+  closeMobileDrawer() {
+    this.isMobileDrawerOpen = false;
+    const sidebar = this.container.querySelector('#cat-sidebar-panel');
+    const backdrop = this.container.querySelector('#cat-drawer-backdrop');
+    const toggleBtn = this.container.querySelector('#btn-toggle-mobile-grid');
+    if (sidebar) sidebar.classList.remove('is-drawer-open');
+    if (backdrop) backdrop.hidden = true;
+    if (toggleBtn) toggleBtn.setAttribute('aria-expanded', 'false');
+  }
+
   handleKeyDown(event) {
     if (!this.session) return;
-    if (!this.modalBackdrop.hidden) return;
+    if (this.modalBackdrop && !this.modalBackdrop.hidden) return;
+
+    if (event.key === 'Escape' && this.isMobileDrawerOpen) {
+      event.preventDefault();
+      this.closeMobileDrawer();
+      return;
+    }
+
     const tag = event.target?.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
 
@@ -170,19 +236,41 @@ export class ExamController {
             <span class="sr-only">Waktu Ujian</span>
             <div id="cat-timer-display" class="cat-timer" aria-live="off">--:--:--</div>
           </div>
-          <button type="button" id="btn-pause-session" class="btn btn--secondary btn--sm">
-            Simpan &amp; Keluar
-          </button>
-          <button type="button" id="btn-submit-exam" class="btn btn--primary btn--sm">
-            Selesai &amp; Kumpulkan
-          </button>
+          <div class="cat-topbar__actions">
+            <button
+              type="button"
+              id="btn-toggle-mobile-grid"
+              class="btn btn--secondary btn--sm cat-mobile-grid-btn"
+              aria-expanded="false"
+              aria-controls="cat-sidebar-panel"
+            >
+              Nomor
+            </button>
+            <button type="button" id="btn-pause-session" class="btn btn--secondary btn--sm">
+              <span class="nav-label-desktop">Simpan &amp; Keluar</span>
+              <span class="nav-label-mobile">Simpan</span>
+            </button>
+            <button type="button" id="btn-submit-exam" class="btn btn--primary btn--sm">
+              <span class="nav-label-desktop">Selesai &amp; Kumpulkan</span>
+              <span class="nav-label-mobile">Kumpulkan</span>
+            </button>
+          </div>
         </div>
       </div>
 
       <div class="cat-workspace">
         <div class="cat-question-pane" id="cat-question-pane"></div>
 
-        <aside class="cat-sidebar" aria-label="Navigasi Nomor Soal">
+        <div id="cat-drawer-backdrop" class="cat-drawer-backdrop" hidden></div>
+
+        <aside class="cat-sidebar" id="cat-sidebar-panel" aria-label="Navigasi Nomor Soal">
+          <div class="cat-sidebar__mobile-head">
+            <strong style="font-size: var(--text-sm);">Daftar Nomor Soal</strong>
+            <button type="button" class="btn btn--ghost btn--sm" id="btn-close-mobile-grid">
+              Tutup &times;
+            </button>
+          </div>
+
           <div class="cat-progress-summary" id="cat-progress-summary"></div>
 
           <div class="number-filter-tabs" role="tablist" aria-label="Filter Nomor Soal">
@@ -202,14 +290,32 @@ export class ExamController {
       </div>
     `;
 
+    this.container.querySelector('#btn-toggle-mobile-grid')?.addEventListener('click', () => {
+      if (this.isMobileDrawerOpen) {
+        this.closeMobileDrawer();
+      } else {
+        this.openMobileDrawer();
+      }
+    });
+
+    this.container.querySelector('#btn-close-mobile-grid')?.addEventListener('click', () => {
+      this.closeMobileDrawer();
+    });
+
+    this.container.querySelector('#cat-drawer-backdrop')?.addEventListener('click', () => {
+      this.closeMobileDrawer();
+    });
+
     this.container.querySelector('#btn-pause-session').addEventListener('click', () => {
-      this.persist();
+      this.persist({ pause: true });
       this.cleanup();
-      this.notify('Sesi ujian tersimpan. Anda dapat melanjutkannya kapan saja dari Beranda.');
+      this.session = null;
+      this.notify('Sesi ujian dijeda & disimpan. Sisa waktu Anda aman dan dapat dilanjutkan dari Beranda.');
       this.onExitWithoutSubmit();
     });
 
     this.container.querySelector('#btn-submit-exam').addEventListener('click', () => {
+      this.closeMobileDrawer();
       this.openSubmitConfirmation();
     });
 
@@ -231,6 +337,11 @@ export class ExamController {
     const idx = this.session.currentIndex;
     const q = this.questions[idx];
     if (!q) return;
+
+    const mobileGridBtn = this.container.querySelector('#btn-toggle-mobile-grid');
+    if (mobileGridBtn) {
+      mobileGridBtn.textContent = `No. ${idx + 1}/${this.questions.length}`;
+    }
 
     const selectedKey = this.session.answers[q.id] || null;
     const isFlagged = this.session.flagged.includes(q.id);
@@ -274,6 +385,7 @@ export class ExamController {
             aria-checked="${isSelected}"
             data-opt-key="${escapeHtml(opt.key)}"
             id="exam-opt-${escapeHtml(opt.key)}"
+            ${isRevealed ? 'disabled' : ''}
           >
             <span class="option-item__key">${escapeHtml(opt.key)}</span>
             <span class="option-item__body">
@@ -286,15 +398,31 @@ export class ExamController {
       })
       .join('');
 
+    let explanationScoreText = '';
+    if (isRevealed && outcome) {
+      if (!outcome.answered) {
+        explanationScoreText =
+          q.category === 'TKP'
+            ? `Belum Dijawab (0/5) • Opsi Terbaik: ${escapeHtml(outcome.correctKey)} (+5 Poin)`
+            : `Belum Dijawab (0 Poin) • Kunci Jawaban: ${escapeHtml(q.answer)}`;
+      } else {
+        explanationScoreText =
+          q.category === 'TKP'
+            ? `Skor Pilihan Anda: ${outcome.earned}/5 (Opsi Terbaik: ${escapeHtml(outcome.correctKey)})`
+            : `Kunci Jawaban: ${escapeHtml(q.answer)} • Skor: +${outcome.earned}`;
+      }
+    }
+
     pane.innerHTML = `
       <div class="question-header">
         <div style="display:flex; align-items:center; gap: 0.6rem; flex-wrap: wrap;">
           <span class="question-header__num">SOAL NO. ${idx + 1} / ${this.questions.length}</span>
           <span class="tag tag--primary">${escapeHtml(q.category)}</span>
           <span class="tag tag--neutral">${escapeHtml(q.subtopic)}</span>
+          ${isRevealed ? `<span class="tag tag--neutral">Jawaban Terkunci</span>` : ''}
         </div>
         ${
-          selectedKey
+          selectedKey && !isRevealed
             ? `<button type="button" class="btn btn--ghost btn--sm" id="btn-clear-choice">Kosongkan Jawaban</button>`
             : ''
         }
@@ -313,13 +441,7 @@ export class ExamController {
         <div class="explanation-box">
           <div class="explanation-box__title">
             <span>Pembahasan Soal</span>
-            <span class="mono-num">
-              ${
-                q.category === 'TKP'
-                  ? `Skor Pilihan Anda: ${outcome.earned}/5 (Opsi Terbaik: ${escapeHtml(outcome.correctKey)})`
-                  : `Kunci Jawaban: ${escapeHtml(q.answer)} • Skor: +${outcome.earned}`
-              }
-            </span>
+            <span class="mono-num">${explanationScoreText}</span>
           </div>
           <p class="explanation-box__text">${escapeHtml(q.explanation)}</p>
         </div>
@@ -328,10 +450,11 @@ export class ExamController {
       }
 
       <div class="question-actions">
-        <div class="question-actions__group">
-          <button type="button" class="btn btn--secondary" id="btn-prev-question" ${idx === 0 ? 'disabled' : ''}>
-            &larr; Sebelumnya
-          </button>
+        <button type="button" class="btn btn--secondary question-actions__prev" id="btn-prev-question" ${idx === 0 ? 'disabled' : ''}>
+          &larr; Sebelumnya
+        </button>
+
+        <div class="question-actions__tools">
           <button
             type="button"
             class="btn btn--flag"
@@ -347,13 +470,11 @@ export class ExamController {
           }
         </div>
 
-        <div class="question-actions__group">
-          ${
-            idx < this.questions.length - 1
-              ? `<button type="button" class="btn btn--primary" id="btn-next-question">Selanjutnya &rarr;</button>`
-              : `<button type="button" class="btn btn--primary" id="btn-finish-last">Selesai &amp; Kumpulkan</button>`
-          }
-        </div>
+        ${
+          idx < this.questions.length - 1
+            ? `<button type="button" class="btn btn--primary question-actions__next" id="btn-next-question">Selanjutnya &rarr;</button>`
+            : `<button type="button" class="btn btn--primary question-actions__next" id="btn-finish-last">Selesai &amp; Kumpulkan</button>`
+        }
       </div>
 
       <div class="shortcut-hint">
@@ -370,8 +491,9 @@ export class ExamController {
     const clearBtn = pane.querySelector('#btn-clear-choice');
     if (clearBtn) {
       clearBtn.addEventListener('click', () => {
+        if (isRevealed) return;
         delete this.session.answers[q.id];
-        this.persist();
+        this.persist({ pause: false });
         this.renderActiveQuestion();
         this.renderGrid();
       });
@@ -396,7 +518,7 @@ export class ExamController {
     pane.querySelector('#btn-reveal-answer')?.addEventListener('click', () => {
       if (!this.session.revealedIds.includes(q.id)) {
         this.session.revealedIds.push(q.id);
-        this.persist();
+        this.persist({ pause: false });
         this.renderActiveQuestion();
       }
     });
@@ -466,6 +588,7 @@ export class ExamController {
 
     gridEl.querySelectorAll('[data-jump-idx]').forEach((btn) => {
       btn.addEventListener('click', () => {
+        this.closeMobileDrawer();
         this.goToIndex(Number(btn.getAttribute('data-jump-idx')));
       });
     });
@@ -474,8 +597,12 @@ export class ExamController {
   selectOption(key) {
     const q = this.questions[this.session.currentIndex];
     if (!q) return;
+    if (this.session.mode === 'study' && this.session.revealedIds.includes(q.id)) {
+      this.notify('Jawaban pada nomor ini sudah dikunci karena pembahasan telah dibuka.');
+      return;
+    }
     this.session.answers[q.id] = key;
-    this.persist();
+    this.persist({ pause: false });
     this.renderActiveQuestion();
     this.renderGrid();
   }
@@ -489,7 +616,7 @@ export class ExamController {
     } else {
       this.session.flagged.push(q.id);
     }
-    this.persist();
+    this.persist({ pause: false });
     this.renderActiveQuestion();
     this.renderGrid();
   }
@@ -497,7 +624,7 @@ export class ExamController {
   goToIndex(nextIdx) {
     if (nextIdx < 0 || nextIdx >= this.questions.length) return;
     this.session.currentIndex = nextIdx;
-    this.persist();
+    this.persist({ pause: false });
     this.renderActiveQuestion();
     this.renderGrid();
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -511,8 +638,7 @@ export class ExamController {
     const blank = this.questions.length - answered;
     const flagged = this.session.flagged.length;
 
-    this.modalBackdrop.hidden = false;
-    this.modalBackdrop.innerHTML = `
+    const dialogHtml = `
       <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="submit-modal-title">
         <h2 class="modal-dialog__title" id="submit-modal-title">Kumpulkan Jawaban Ujian?</h2>
         <div class="modal-dialog__body">
@@ -520,9 +646,9 @@ export class ExamController {
             Pastikan Anda telah memeriksa kembali seluruh soal. Di SKD CPNS tidak ada pengurangan nilai untuk jawaban salah, sehingga sangat disarankan tidak mengosongkan jawaban.
           </p>
           <div style="background: var(--bg-canvas); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 0.85rem 1rem; font-family: var(--font-mono); font-size: var(--text-xs); display: grid; gap: 0.35rem;">
-            <div>Soal Terjawab   : <strong>${answered} / ${this.questions.length}</strong></div>
-            <div>Belum Dijawab   : <strong style="color: ${blank > 0 ? 'var(--status-danger)' : 'inherit'};">${blank} soal</strong></div>
-            <div>Ditandai Ragu   : <strong style="color: ${flagged > 0 ? 'var(--status-flag)' : 'inherit'};">${flagged} soal</strong></div>
+            <div>Soal Terjawab : <strong>${answered} / ${this.questions.length}</strong></div>
+            <div>Belum Dijawab : <strong style="color: ${blank > 0 ? 'var(--status-danger)' : 'inherit'};">${blank} soal</strong></div>
+            <div>Ditandai Ragu : <strong style="color: ${flagged > 0 ? 'var(--status-flag)' : 'inherit'};">${flagged} soal</strong></div>
           </div>
         </div>
         <div class="modal-dialog__actions">
@@ -532,14 +658,32 @@ export class ExamController {
       </div>
     `;
 
-    this.modalBackdrop.querySelector('#modal-cancel-submit').addEventListener('click', () => {
-      this.modalBackdrop.hidden = true;
-    });
+    const bindDialogEvents = () => {
+      this.modalBackdrop.querySelector('#modal-cancel-submit')?.addEventListener('click', () => {
+        if (this.closeModal) {
+          this.closeModal();
+        } else {
+          this.modalBackdrop.hidden = true;
+        }
+      });
 
-    this.modalBackdrop.querySelector('#modal-confirm-submit').addEventListener('click', () => {
-      this.modalBackdrop.hidden = true;
-      this.finalizeExam();
-    });
+      this.modalBackdrop.querySelector('#modal-confirm-submit')?.addEventListener('click', () => {
+        if (this.closeModal) {
+          this.closeModal();
+        } else {
+          this.modalBackdrop.hidden = true;
+        }
+        this.finalizeExam();
+      });
+    };
+
+    if (this.openModal) {
+      this.openModal(dialogHtml, { initialFocusSelector: '#modal-confirm-submit' });
+    } else {
+      this.modalBackdrop.hidden = false;
+      this.modalBackdrop.innerHTML = dialogHtml;
+    }
+    bindDialogEvents();
   }
 
   finalizeExam() {

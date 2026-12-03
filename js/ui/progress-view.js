@@ -70,7 +70,7 @@ export function renderProgressView(
       <div class="page-intro__content">
         <h1 class="page-intro__title">Progress &amp; Riwayat Nilai Ujian</h1>
         <p class="page-intro__desc">
-          Pantau perkembangan skor TWK, TIU, dan TKP setiap selesai mengerjakan testing, identifikasi topik terlemah, dan buka kembali pembahasan ujian sebelumnya.
+          Pantau perkembangan skor TWK, TIU, dan TKP setiap selesai mengerjakan simulasi, identifikasi topik terlemah, dan buka kembali pembahasan ujian sebelumnya.
         </p>
       </div>
       <div class="page-intro__controls">
@@ -91,7 +91,7 @@ export function renderProgressView(
 
     <div class="metrics-strip">
       <div class="metric-card">
-        <span class="metric-card__label">Total Testing Selesai</span>
+        <span class="metric-card__label">Total Latihan Selesai</span>
         <span class="metric-card__value">${analytics.totalAttempts}</span>
         <span class="metric-card__hint">${analytics.totalQuestionsAnswered} soal telah dikerjakan</span>
       </div>
@@ -148,7 +148,7 @@ export function renderProgressView(
 
       <section class="panel-card" aria-labelledby="history-table-heading">
         <div class="panel-card__header">
-          <h2 class="panel-card__title" id="history-table-heading">Daftar Riwayat Setiap Testing Ujian</h2>
+          <h2 class="panel-card__title" id="history-table-heading">Daftar Riwayat Simulasi &amp; Latihan</h2>
           <span class="section-header__meta">${attempts.length} percobaan tersimpan di browser</span>
         </div>
 
@@ -157,7 +157,7 @@ export function renderProgressView(
             <thead>
               <tr>
                 <th>Waktu Selesai</th>
-                <th>Paket Latihan</th>
+                <th class="history-table__pkg-col">Paket Latihan</th>
                 <th>TWK</th>
                 <th>TIU</th>
                 <th>TKP</th>
@@ -175,7 +175,7 @@ export function renderProgressView(
                   return `
                     <tr>
                       <td class="mono-num" style="white-space:nowrap; font-size: var(--text-xs);">${escapeHtml(formatDateTime(item.completedAt))}</td>
-                      <td>
+                      <td class="history-table__pkg-col">
                         <div style="font-weight: 600;">${escapeHtml(item.packageTitle)}</div>
                         <div style="font-size: var(--text-xs); color: var(--ink-muted);">
                           ${escapeHtml(item.participantName?.trim() || 'Peserta CPNS')} • ${item.mode === 'study' ? 'Mode Belajar' : 'Simulasi CAT'} • ${escapeHtml(item.formationLabel || 'Formasi Umum')}

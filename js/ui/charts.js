@@ -193,7 +193,7 @@ export function renderScoreTrendChart(container, trendSeries, metric = 'TOTAL', 
       const y = Math.round(toY(tick) * 10) / 10;
       return `
         <line x1="${padLeft}" y1="${y}" x2="${width - padRight}" y2="${y}" stroke="#E4E1D8" stroke-width="1" />
-        <text x="${padLeft - 8}" y="${y + 4}" text-anchor="end" font-size="11" font-family="JetBrains Mono, monospace" fill="#64748B">${tick}</text>
+        <text x="${padLeft - 8}" y="${y + 4}" text-anchor="end" font-size="11.5" font-family="JetBrains Mono, monospace" fill="#64748B">${tick}</text>
       `;
     })
     .join('');
@@ -210,10 +210,10 @@ export function renderScoreTrendChart(container, trendSeries, metric = 'TOTAL', 
         <g class="chart-point-group" data-idx="${idx}" tabindex="0" role="button" aria-label="Ujian ke-${c.seq}: ${escapeHtml(c.rawLabel)}" style="cursor:pointer;">
           <circle cx="${c.x}" cy="${c.y}" r="12" fill="transparent" />
           <circle cx="${c.x}" cy="${c.y}" r="5.5" fill="#FFFFFF" stroke="${dotColor}" stroke-width="2.5" />
-          <text x="${c.x}" y="${c.y - 10}" text-anchor="middle" font-size="11" font-weight="700" font-family="JetBrains Mono, monospace" fill="#14213D">${c.value}</text>
+          <text x="${c.x}" y="${c.y - 10}" text-anchor="middle" font-size="11.5" font-weight="700" font-family="JetBrains Mono, monospace" fill="#14213D">${c.value}</text>
           ${
             showXLabel
-              ? `<text x="${c.x}" y="${height - 12}" text-anchor="${xAnchor}" font-size="10.5" font-family="JetBrains Mono, monospace" fill="#64748B">#${c.seq} (${escapeHtml(c.dateLabel)})</text>`
+              ? `<text x="${c.x}" y="${height - 12}" text-anchor="${xAnchor}" font-size="11" font-family="JetBrains Mono, monospace" fill="#64748B">#${c.seq} (${escapeHtml(c.dateLabel)})</text>`
               : ''
           }
         </g>
@@ -237,7 +237,7 @@ export function renderScoreTrendChart(container, trendSeries, metric = 'TOTAL', 
           threshold > 0
             ? `
           <line x1="${padLeft}" y1="${thresholdY}" x2="${width - padRight}" y2="${thresholdY}" stroke="#B45309" stroke-width="1.5" stroke-dasharray="5,4" />
-          <text x="${width - padRight - 4}" y="${Math.max(14, thresholdY - 6)}" text-anchor="end" font-size="10.5" font-weight="600" fill="#B45309">${escapeHtml(thresholdLabel)}</text>
+          <text x="${width - padRight - 4}" y="${Math.max(14, thresholdY - 6)}" text-anchor="end" font-size="11" font-weight="600" fill="#B45309">${escapeHtml(thresholdLabel)}</text>
         `
             : ''
         }
@@ -288,6 +288,7 @@ export function renderSubtopicMastery(container, subtopicMastery = []) {
     .slice(0, 10)
     .map((item) => {
       const isWeak = item.pct < 60;
+      const fillWidth = item.pct <= 0 ? 0 : Math.max(4, item.pct);
       return `
         <div class="topic-row">
           <div class="topic-row__meta">
@@ -295,7 +296,7 @@ export function renderSubtopicMastery(container, subtopicMastery = []) {
             <span class="mono-num">${item.pct}% (${item.earned}/${item.max} poin)</span>
           </div>
           <div class="progress-bar-track">
-            <div class="progress-bar-fill ${isWeak ? 'progress-bar-fill--fail' : ''}" style="width: ${Math.max(4, item.pct)}%;"></div>
+            <div class="progress-bar-fill ${isWeak ? 'progress-bar-fill--fail' : ''}" style="width: ${fillWidth}%;"></div>
           </div>
         </div>
       `;
