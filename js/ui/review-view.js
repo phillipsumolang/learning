@@ -104,7 +104,7 @@ export function renderReviewView(
           Peserta: <strong>${escapeHtml(participantDisplay)}</strong> • ${escapeHtml(attempt.packageTitle)} • ${escapeHtml(formatFullDateTime(attempt.completedAt))} • Evaluasi ${escapeHtml(attempt.formationLabel)}
         </p>
       </div>
-      <div class="page-intro__controls">
+      <div class="page-intro__controls review-intro-actions">
         <button type="button" class="btn btn--secondary" id="review-btn-share">Bagikan Skor ke Teman</button>
         <button type="button" class="btn btn--secondary" id="review-btn-retake">Ulangi Paket Ini</button>
         <button type="button" class="btn btn--secondary" id="review-btn-home">Paket Lain</button>

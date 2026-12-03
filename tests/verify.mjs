@@ -19,6 +19,12 @@ import {
   importProgressPayload,
   clearAllAttempts
 } from '../js/engine/storage.js';
+import {
+  createSessionTiming,
+  getLiveSessionTiming,
+  checkpointSessionTiming,
+  resumeSessionTiming
+} from '../js/engine/timer.js';
 
 function createMockStorage() {
   const store = new Map();
@@ -217,4 +223,41 @@ test('Fitur Belajar Bersama: penyimpanan Nama Peserta & format teks Bagikan Skor
   assert.ok(shareText.includes('150 / 150'));
   assert.ok(shareText.includes('LULUS PASSING GRADE'));
   assert.ok(shareText.includes('https://phillipsumolang.github.io/learning/'));
+});
+
+test('Timer Ujian: Simpan & Keluar menjeda sisa waktu tanpa hangus saat dilanjutkan beberapa jam kemudian', () => {
+  const t0 = 1_700_000_000_000;
+  const session = {
+    mode: 'cat',
+    ...createSessionTiming(25, 'cat', t0) // 1500 detik
+  };
+
+  // Peserta mengerjakan selama 120 detik lalu klik Simpan & Keluar (pause: true)
+  const tPause = t0 + 120_000;
+  checkpointSessionTiming(session, { pause: true }, tPause);
+  assert.equal(session.paused, true);
+  assert.equal(session.remainingSeconds, 1380);
+  assert.equal(session.elapsedSeconds, 120);
+
+  // Peserta kembali 3 jam (10.800 detik) kemudian di Beranda -> sisa waktu wajib tetap 1380 detik
+  const tAfter3Hours = tPause + 3 * 3600 * 1000;
+  const whilePaused = getLiveSessionTiming(session, tAfter3Hours);
+  assert.equal(whilePaused.remainingSeconds, 1380);
+  assert.equal(whilePaused.elapsedSeconds, 120);
+
+  // Peserta menekan Lanjutkan Ujian lalu mengerjakan lagi 30 detik
+  resumeSessionTiming(session, tAfter3Hours);
+  const after30MoreSec = getLiveSessionTiming(session, tAfter3Hours + 30_000);
+  assert.equal(after30MoreSec.remainingSeconds, 1350);
+  assert.equal(after30MoreSec.elapsedSeconds, 150);
+
+  // Migrasi sesi format lama berbasis startedAtMs & endTimeMs tetap kompatibel
+  const legacySession = {
+    mode: 'cat',
+    startedAtMs: t0,
+    endTimeMs: t0 + 600_000
+  };
+  const migrated = getLiveSessionTiming(legacySession, t0 + 100_000);
+  assert.equal(migrated.remainingSeconds, 500);
+  assert.equal(migrated.elapsedSeconds, 100);
 });

@@ -110,6 +110,10 @@
   box-shadow: var(--shadow-xs);
 }
 
+.nav-label-mobile {
+  display: none;
+}
+
 /* Kontainer Halaman Umum */
 .main-container {
   flex: 1;
@@ -204,7 +208,11 @@ body.exam-mode .main-container {
 }
 
 .cat-topbar {
-  background-color: var(--bg-surface);
+  position: sticky;
+  top: var(--space-3);
+  z-index: 35;
+  background-color: hsla(0, 0%, 100%, 0.96);
+  backdrop-filter: blur(10px);
   border: 1px solid var(--border-default);
   border-radius: var(--radius-lg);
   padding: var(--space-4) var(--space-5);
@@ -221,6 +229,7 @@ body.exam-mode .main-container {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  min-width: 0;
 }
 
 .cat-topbar__title {
@@ -236,8 +245,28 @@ body.exam-mode .main-container {
 .cat-topbar__right {
   display: flex;
   align-items: center;
-  gap: var(--space-4);
+  gap: var(--space-3);
   flex-wrap: wrap;
+}
+
+.cat-topbar__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.cat-mobile-grid-btn,
+.cat-sidebar__mobile-head {
+  display: none;
+}
+
+.cat-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  background-color: hsla(221, 50%, 12%, 0.45);
+  backdrop-filter: blur(2px);
 }
 
 .cat-workspace {
@@ -257,7 +286,7 @@ body.exam-mode .main-container {
 
 .cat-sidebar {
   position: sticky;
-  top: var(--space-5);
+  top: 6.25rem;
   background-color: var(--bg-surface);
   border: 1px solid var(--border-default);
   border-radius: var(--radius-lg);
@@ -303,21 +332,71 @@ body.exam-mode .site-footer {
   }
 
   .cat-workspace {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cat-mobile-grid-btn {
+    display: inline-flex;
   }
 
   .cat-sidebar {
     position: static;
   }
 
+  .cat-sidebar.is-drawer-open {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    top: auto;
+    z-index: 75;
+    max-height: 82vh;
+    overflow-y: auto;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    box-shadow: var(--shadow-lg);
+    padding: var(--space-5);
+  }
+
+  .cat-sidebar.is-drawer-open .cat-sidebar__mobile-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding-bottom: var(--space-3);
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
   .analytics-split {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
 @media (max-width: 640px) {
   .site-header__inner {
-    padding: 0.75rem var(--space-4);
+    padding: 0.6rem var(--space-4);
+    gap: var(--space-2);
+  }
+
+  .brand__mark {
+    width: 34px;
+    height: 34px;
+    font-size: var(--text-xs);
+  }
+
+  .brand__title {
+    font-size: 0.95rem;
+  }
+
+  .brand__subtitle {
+    font-size: 0.7rem;
+  }
+
+  .nav-label-desktop {
+    display: none;
+  }
+
+  .nav-label-mobile {
+    display: inline;
   }
 
   .main-nav {
@@ -330,6 +409,8 @@ body.exam-mode .site-footer {
     justify-content: center;
     padding: 0.45rem 0.5rem;
     font-size: var(--text-xs);
+    white-space: nowrap;
+    min-height: 36px;
   }
 
   .main-container {
@@ -337,7 +418,31 @@ body.exam-mode .site-footer {
   }
 
   body.exam-mode .main-container {
-    padding: var(--space-3) var(--space-3) var(--space-8);
+    padding: var(--space-2) var(--space-3) var(--space-8);
+  }
+
+  .cat-topbar {
+    top: var(--space-2);
+    padding: 0.65rem var(--space-3);
+    gap: var(--space-2);
+    margin-bottom: var(--space-3);
+  }
+
+  .cat-topbar__title {
+    font-size: var(--text-sm);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .cat-topbar__meta {
+    display: none;
+  }
+
+  .cat-topbar__right {
+    width: 100%;
+    justify-content: space-between;
+    gap: var(--space-2);
   }
 
   .cat-question-pane {
@@ -345,11 +450,11 @@ body.exam-mode .site-footer {
   }
 
   .metrics-strip {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--space-3);
   }
 
   .packages-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }

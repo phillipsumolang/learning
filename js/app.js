@@ -24,6 +24,7 @@ import {
   serializeExportPayload,
   importProgressPayload
 } from './engine/storage.js';
+import { createSessionTiming, getLiveSessionTiming } from './engine/timer.js';
 import { ExamController } from './ui/exam-view.js';
 import { renderReviewView } from './ui/review-view.js';
 import { renderProgressView } from './ui/progress-view.js';
@@ -50,6 +51,46 @@ const navButtons = {
 
 const modalBackdrop = document.getElementById('app-modal-backdrop');
 const toastRegion = document.getElementById('app-toast-region');
+
+let lastModalTriggerEl = null;
+
+function openModal(dialogHtml, { initialFocusSelector } = {}) {
+  if (!modalBackdrop) return;
+  lastModalTriggerEl =
+    document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  modalBackdrop.innerHTML = dialogHtml;
+  modalBackdrop.hidden = false;
+
+  const focusTarget =
+    (initialFocusSelector && modalBackdrop.querySelector(initialFocusSelector)) ||
+    modalBackdrop.querySelector('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])');
+  if (focusTarget instanceof HTMLElement) {
+    focusTarget.focus();
+  }
+}
+
+function closeModal() {
+  if (!modalBackdrop || modalBackdrop.hidden) return;
+  modalBackdrop.hidden = true;
+  modalBackdrop.innerHTML = '';
+  if (lastModalTriggerEl && lastModalTriggerEl.isConnected) {
+    lastModalTriggerEl.focus();
+  }
+  lastModalTriggerEl = null;
+}
+
+modalBackdrop?.addEventListener('click', (event) => {
+  if (event.target === modalBackdrop) {
+    closeModal();
+  }
+});
+
+window.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && modalBackdrop && !modalBackdrop.hidden) {
+    event.preventDefault();
+    closeModal();
+  }
+});
 
 function showToast(message) {
   if (!toastRegion) return;
@@ -106,6 +147,17 @@ async function shareOrCopyText({ title, text, copiedNotice }) {
   showToast(copiedNotice);
 }
 
+function syncUrlHash(targetHash, { replace = false } = {}) {
+  if (typeof window === 'undefined' || !window.history) return;
+  const normalized = targetHash || '#beranda';
+  if (window.location.hash === normalized) return;
+  if (replace) {
+    window.history.replaceState(null, '', normalized);
+  } else {
+    window.history.pushState(null, '', normalized);
+  }
+}
+
 function switchView(targetKey) {
   for (const [key, section] of Object.entries(views)) {
     section.hidden = key !== targetKey;
@@ -126,8 +178,11 @@ function switchView(targetKey) {
 const examController = new ExamController({
   container: views.exam,
   modalBackdrop,
+  openModal,
+  closeModal,
   notify: showToast,
   onExitWithoutSubmit: () => {
+    syncUrlHash('#beranda');
     renderHomeView();
     switchView('home');
   },
@@ -149,7 +204,7 @@ const examController = new ExamController({
 
     saveAttempt(attempt);
     updateProgressBadgeCount();
-    openAttemptReview(attempt.id);
+    openAttemptReview(attempt.id, { replaceHistory: true });
     showToast(`Nilai ujian tersimpan: ${attempt.totalScore}/${attempt.maxTotalScore} poin.`);
   }
 });
@@ -170,6 +225,7 @@ function startNewSession(packageId, mode = 'cat') {
   const resolved = resolveQuestionsByIds(questionIds);
 
   const now = Date.now();
+  const timing = createSessionTiming(pkg.durationMinutes, mode, now);
   const sessionData = {
     packageId: pkg.id,
     packageTitle: pkg.title,
@@ -184,35 +240,81 @@ function startNewSession(packageId, mode = 'cat') {
     revealedIds: [],
     currentIndex: 0,
     startedAtMs: now,
-    endTimeMs: now + pkg.durationMinutes * 60 * 1000
+    ...timing
   };
 
+  syncUrlHash('#ujian');
   switchView('exam');
   examController.start(sessionData, resolved);
 }
 
-function resumeSavedSession() {
+function requestStartPackage(packageId, mode = 'cat') {
+  const existing = getActiveSession();
+  if (!existing) {
+    startNewSession(packageId, mode);
+    return;
+  }
+
+  const answeredCount = Object.keys(existing.answers || {}).length;
+  const totalCount = existing.questionIds?.length || 0;
+
+  openModal(
+    `
+      <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="overwrite-session-title">
+        <h2 class="modal-dialog__title" id="overwrite-session-title">Ganti Sesi yang Sedang Tersimpan?</h2>
+        <p class="modal-dialog__body">
+          Anda masih memiliki sesi <strong>${escapeHtml(existing.packageTitle)}</strong> yang belum dikumpulkan (<strong>${answeredCount}/${totalCount} soal</strong> telah dijawab). Memulai paket baru akan menggantikan sesi tersebut.
+        </p>
+        <div class="modal-dialog__actions">
+          <button type="button" class="btn btn--secondary" id="cancel-overwrite-btn">Batal</button>
+          <button type="button" class="btn btn--primary" id="confirm-overwrite-btn">Ya, Mulai Paket Baru</button>
+        </div>
+      </div>
+    `,
+    { initialFocusSelector: '#cancel-overwrite-btn' }
+  );
+
+  modalBackdrop.querySelector('#cancel-overwrite-btn')?.addEventListener('click', () => {
+    closeModal();
+  });
+
+  modalBackdrop.querySelector('#confirm-overwrite-btn')?.addEventListener('click', () => {
+    closeModal();
+    clearActiveSession();
+    startNewSession(packageId, mode);
+  });
+}
+
+function resumeSavedSession({ updateHistory = true } = {}) {
   const saved = getActiveSession();
   if (!saved) return;
   const resolved = resolveQuestionsByIds(saved.questionIds);
   if (resolved.length === 0) {
     clearActiveSession();
     renderHomeView();
+    switchView('home');
     return;
+  }
+  if (updateHistory) {
+    syncUrlHash('#ujian');
   }
   switchView('exam');
   examController.start(saved, resolved);
 }
 
-function openAttemptReview(attemptId) {
+function openAttemptReview(attemptId, { updateHistory = true, replaceHistory = false } = {}) {
   const attempt = getAttemptById(attemptId);
   if (!attempt) {
     showToast('Data riwayat ujian tidak ditemukan.');
+    syncUrlHash('#beranda', { replace: true });
+    renderHomeView();
+    switchView('home');
     return;
   }
 
   renderReviewView(views.review, attempt, {
     onBackToHome: () => {
+      syncUrlHash('#beranda');
       renderHomeView();
       switchView('home');
     },
@@ -220,21 +322,25 @@ function openAttemptReview(attemptId) {
       openProgressPage();
     },
     onRetakePackage: (pkgId, mode) => {
-      startNewSession(pkgId, mode);
+      requestStartPackage(pkgId, mode);
     },
     onShareAttempt: (targetAttempt) => {
       const text = formatShareableScoreText(targetAttempt, getShareSiteUrl());
       shareOrCopyText({
-        title: 'Hasil Simulasi CAT SKD CPNS',
+        title: 'Hasil Simulasi GARUDA CAT — SKD CPNS',
         text,
         copiedNotice: 'Ringkasan skor & link website disalin! Siap ditempel ke WhatsApp teman.'
       });
     }
   });
+
+  if (updateHistory || replaceHistory) {
+    syncUrlHash(`#pembahasan/${encodeURIComponent(attempt.id)}`, { replace: replaceHistory });
+  }
   switchView('review');
 }
 
-function openProgressPage() {
+function openProgressPage({ updateHistory = true } = {}) {
   const settings = getSettings();
   const attempts = getAttempts();
 
@@ -243,7 +349,7 @@ function openProgressPage() {
     onDeleteAttempt: (attemptId) => {
       deleteAttempt(attemptId);
       updateProgressBadgeCount();
-      openProgressPage();
+      openProgressPage({ updateHistory: false });
       showToast('Satu riwayat percobaan telah dihapus.');
     },
     onExportJson: () => {
@@ -265,43 +371,50 @@ function openProgressPage() {
         const text = await file.text();
         const importedCount = importProgressPayload(text, { merge: true });
         updateProgressBadgeCount();
-        openProgressPage();
+        openProgressPage({ updateHistory: false });
         showToast(`Berhasil mengimpor ${importedCount} riwayat ujian.`);
       } catch (err) {
         showToast(err.message || 'Gagal membaca berkas JSON.');
       }
     },
     onResetAllAttempts: () => {
-      modalBackdrop.hidden = false;
-      modalBackdrop.innerHTML = `
-        <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="reset-modal-title">
-          <h2 class="modal-dialog__title" id="reset-modal-title">Hapus Seluruh Riwayat Nilai?</h2>
-          <p class="modal-dialog__body">
-            Tindakan ini akan menghapus semua riwayat percobaan dan grafik progress di browser ini. Anda dapat mengunduh cadangan <strong>Export Data (.json)</strong> terlebih dahulu bila diperlukan.
-          </p>
-          <div class="modal-dialog__actions">
-            <button type="button" class="btn btn--secondary" id="cancel-reset-btn">Batal</button>
-            <button type="button" class="btn btn--danger" id="confirm-reset-btn">Ya, Hapus Semua</button>
+      openModal(
+        `
+          <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="reset-modal-title">
+            <h2 class="modal-dialog__title" id="reset-modal-title">Hapus Seluruh Riwayat Nilai?</h2>
+            <p class="modal-dialog__body">
+              Tindakan ini akan menghapus semua riwayat percobaan dan grafik progress di browser ini. Anda dapat mengunduh cadangan <strong>Export Data (.json)</strong> terlebih dahulu bila diperlukan.
+            </p>
+            <div class="modal-dialog__actions">
+              <button type="button" class="btn btn--secondary" id="cancel-reset-btn">Batal</button>
+              <button type="button" class="btn btn--danger" id="confirm-reset-btn">Ya, Hapus Semua</button>
+            </div>
           </div>
-        </div>
-      `;
-      modalBackdrop.querySelector('#cancel-reset-btn').addEventListener('click', () => {
-        modalBackdrop.hidden = true;
+        `,
+        { initialFocusSelector: '#cancel-reset-btn' }
+      );
+
+      modalBackdrop.querySelector('#cancel-reset-btn')?.addEventListener('click', () => {
+        closeModal();
       });
-      modalBackdrop.querySelector('#confirm-reset-btn').addEventListener('click', () => {
-        modalBackdrop.hidden = true;
+      modalBackdrop.querySelector('#confirm-reset-btn')?.addEventListener('click', () => {
+        closeModal();
         clearAllAttempts();
         updateProgressBadgeCount();
-        openProgressPage();
+        openProgressPage({ updateHistory: false });
         showToast('Seluruh riwayat nilai berhasil direset.');
       });
     },
     onStartFirstExam: () => {
+      syncUrlHash('#beranda');
       renderHomeView();
       switchView('home');
     }
   });
 
+  if (updateHistory) {
+    syncUrlHash('#progress');
+  }
   switchView('progress');
 }
 
@@ -322,12 +435,18 @@ function renderHomeView() {
   let resumeBannerHtml = '';
   if (activeSession) {
     const answeredCount = Object.keys(activeSession.answers || {}).length;
+    const liveTiming = getLiveSessionTiming(activeSession, Date.now());
+    const remInfo =
+      activeSession.mode === 'study' || liveTiming.remainingSeconds === null
+        ? 'Mode Belajar tanpa batas waktu'
+        : `sisa waktu ${Math.ceil(liveTiming.remainingSeconds / 60)} menit`;
+
     resumeBannerHtml = `
       <div class="resume-banner" role="region" aria-label="Sesi ujian belum selesai">
         <div>
           <div class="resume-banner__title">Sesi Latihan Belum Selesai: ${escapeHtml(activeSession.packageTitle)}</div>
           <div class="resume-banner__desc">
-            Progress tersimpan otomatis (${answeredCount} dari ${activeSession.questionIds.length} soal telah dijawab). Lanjutkan pengerjaan sekarang?
+            Progress tersimpan otomatis (${answeredCount} dari ${activeSession.questionIds.length} soal terjawab • ${remInfo}). Lanjutkan pengerjaan sekarang?
           </div>
         </div>
         <div class="resume-banner__actions">
@@ -521,18 +640,62 @@ function renderHomeView() {
     btn.addEventListener('click', () => {
       const pkgId = btn.getAttribute('data-start-pkg');
       const mode = btn.getAttribute('data-start-mode') || 'cat';
-      startNewSession(pkgId, mode);
+      requestStartPackage(pkgId, mode);
     });
   });
 }
 
+function handleRouteChange() {
+  closeModal();
+  const hash = window.location.hash || '#beranda';
+
+  if (examController.isActive() && hash !== '#ujian') {
+    examController.pauseForNavigation();
+  }
+
+  if (hash === '#ujian') {
+    if (!examController.isActive()) {
+      const saved = getActiveSession();
+      if (saved) {
+        resumeSavedSession({ updateHistory: false });
+        return;
+      }
+      syncUrlHash('#beranda', { replace: true });
+      renderHomeView();
+      switchView('home');
+    }
+    return;
+  }
+
+  if (hash === '#progress') {
+    openProgressPage({ updateHistory: false });
+    return;
+  }
+
+  if (hash.startsWith('#pembahasan/')) {
+    const attemptId = decodeURIComponent(hash.slice('#pembahasan/'.length));
+    if (attemptId && getAttemptById(attemptId)) {
+      openAttemptReview(attemptId, { updateHistory: false });
+      return;
+    }
+    syncUrlHash('#beranda', { replace: true });
+  }
+
+  renderHomeView();
+  switchView('home');
+}
+
+window.addEventListener('popstate', handleRouteChange);
+
 // Event Navigasi Header
 document.getElementById('brand-home-btn')?.addEventListener('click', () => {
+  syncUrlHash('#beranda');
   renderHomeView();
   switchView('home');
 });
 
 navButtons.home?.addEventListener('click', () => {
+  syncUrlHash('#beranda');
   renderHomeView();
   switchView('home');
 });
@@ -544,13 +707,12 @@ navButtons.progress?.addEventListener('click', () => {
 document.getElementById('nav-btn-share-site')?.addEventListener('click', () => {
   const siteUrl = getShareSiteUrl();
   shareOrCopyText({
-    title: 'Simulasi CAT SKD CPNS & Analitik Progress',
-    text: `Yuk latihan soal CAT SKD CPNS (TWK, TIU, TKP + pembahasan & grafik nilai) bareng di sini:\n${siteUrl}`,
+    title: 'GARUDA CAT — Simulasi SKD CPNS & Analitik Progress',
+    text: `Yuk latihan soal CAT SKD CPNS (TWK, TIU, TKP + pembahasan & grafik nilai) bareng di GARUDA CAT:\n${siteUrl}`,
     copiedNotice: 'Link website latihan berhasil disalin! Silakan bagikan ke teman Anda.'
   });
 });
 
 // Inisialisasi Awal
 updateProgressBadgeCount();
-renderHomeView();
-switchView('home');
+handleRouteChange();
