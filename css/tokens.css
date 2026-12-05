@@ -76,6 +76,52 @@
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --transition-fast: 150ms var(--ease-out);
   --transition-normal: 240ms var(--ease-out);
+
+  /* Permukaan Kaca (Header & Topbar) */
+  --bg-header-glass: hsla(42, 25%, 96%, 0.92);
+  --bg-topbar-glass: hsla(0, 0%, 100%, 0.96);
+}
+
+/* C5: Palet Tema Gelap (Kontras Tinggi & Nyaman untuk Latihan Malam) */
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --bg-canvas: hsl(222, 34%, 10%);
+  --bg-surface: hsl(222, 30%, 14%);
+  --bg-subtle: hsl(221, 26%, 19%);
+  --bg-muted: hsl(220, 24%, 22%);
+  --bg-elevated: hsl(222, 28%, 16%);
+
+  --ink-primary: hsl(210, 32%, 95%);
+  --ink-secondary: hsl(214, 20%, 76%);
+  --ink-muted: hsl(215, 16%, 60%);
+  --ink-inverse: hsl(222, 38%, 10%);
+
+  --accent-primary: hsl(171, 66%, 46%);
+  --accent-primary-hover: hsl(171, 70%, 52%);
+  --accent-primary-soft: hsla(172, 65%, 42%, 0.16);
+  --accent-primary-border: hsla(172, 58%, 50%, 0.38);
+
+  --status-pass: hsl(156, 66%, 52%);
+  --status-pass-soft: hsla(156, 64%, 42%, 0.17);
+  --status-flag: hsl(39, 92%, 60%);
+  --status-flag-bg: hsla(39, 90%, 52%, 0.17);
+  --status-danger: hsl(348, 86%, 66%);
+  --status-danger-soft: hsla(348, 82%, 55%, 0.18);
+  --status-info: hsl(210, 88%, 68%);
+  --status-info-soft: hsla(210, 82%, 56%, 0.18);
+
+  --border-subtle: hsl(220, 22%, 22%);
+  --border-default: hsl(219, 20%, 28%);
+  --border-strong: hsl(217, 20%, 38%);
+
+  --shadow-xs: 0 1px 2px hsla(222, 60%, 4%, 0.35);
+  --shadow-sm: 0 2px 5px hsla(222, 60%, 4%, 0.45);
+  --shadow-md: 0 8px 20px -4px hsla(222, 60%, 4%, 0.55);
+  --shadow-lg: 0 18px 40px -8px hsla(222, 60%, 4%, 0.68);
+
+  --bg-header-glass: hsla(222, 34%, 10%, 0.9);
+  --bg-topbar-glass: hsla(222, 30%, 14%, 0.94);
 }
 
 *,

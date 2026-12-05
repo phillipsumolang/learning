@@ -4,13 +4,24 @@ import {
   EXAM_PACKAGES,
   getPackageById,
   buildSessionQuestions,
-  resolveQuestionsByIds
+  resolveQuestionsByIds,
+  listAllSubtopics,
+  getQuestionIdsBySubtopic,
+  buildCustomPackage,
+  isCustomPackageId
 } from './data/packages.js';
 import {
   scoreExamSession,
   computeProgressAnalytics,
   formatShareableScoreText
 } from './engine/scoring.js';
+import {
+  computeThresholdMargins,
+  getStudyRecommendations,
+  computePackageStats,
+  computeExamCountdown,
+  computeBankCoverage
+} from './engine/insights.js';
 import {
   getSettings,
   saveSettings,
@@ -29,12 +40,22 @@ import { ExamController } from './ui/exam-view.js';
 import { renderReviewView } from './ui/review-view.js';
 import { renderProgressView } from './ui/progress-view.js';
 
+const ALL_SUBTOPICS = listAllSubtopics();
+
 function escapeHtml(value) {
   return String(value ?? '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
+}
+
+function formatShortDate(iso) {
+  try {
+    return new Date(iso).toLocaleDateString('id-ID', { day: '2-digit', month: 'short' });
+  } catch {
+    return '';
+  }
 }
 
 const views = {
@@ -51,6 +72,52 @@ const navButtons = {
 
 const modalBackdrop = document.getElementById('app-modal-backdrop');
 const toastRegion = document.getElementById('app-toast-region');
+
+/* ==========================================================================
+   C5: Pengelolaan Tema Terang / Gelap (+ prefers-color-scheme)
+   ========================================================================== */
+
+const darkMedia =
+  typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+    ? window.matchMedia('(prefers-color-scheme: dark)')
+    : null;
+
+function resolveEffectiveTheme(pref) {
+  if (pref === 'dark') return 'dark';
+  if (pref === 'light') return 'light';
+  return darkMedia?.matches ? 'dark' : 'light';
+}
+
+function applyTheme(pref = getSettings().theme) {
+  const effective = resolveEffectiveTheme(pref);
+  if (effective === 'dark') {
+    document.documentElement.setAttribute('data-theme', 'dark');
+  } else {
+    document.documentElement.removeAttribute('data-theme');
+  }
+
+  const metaTheme = document.querySelector('meta[name="theme-color"]');
+  if (metaTheme) {
+    metaTheme.setAttribute('content', effective === 'dark' ? '#0f172a' : '#0e7167');
+  }
+
+  const iconEl = document.getElementById('nav-theme-icon');
+  const btnEl = document.getElementById('nav-btn-theme');
+  if (iconEl) {
+    iconEl.textContent = effective === 'dark' ? '☀' : '☾';
+  }
+  if (btnEl) {
+    const nextLabel = effective === 'dark' ? 'Beralih ke tema terang' : 'Beralih ke tema gelap';
+    btnEl.setAttribute('aria-label', nextLabel);
+    btnEl.setAttribute('title', nextLabel);
+  }
+}
+
+darkMedia?.addEventListener?.('change', () => {
+  if (getSettings().theme === 'auto') {
+    applyTheme('auto');
+  }
+});
 
 let lastModalTriggerEl = null;
 
@@ -199,7 +266,8 @@ const examController = new ExamController({
         mode: finishedSession.mode,
         isFullSkd: finishedSession.isFullSkd
       },
-      elapsedSeconds
+      elapsedSeconds,
+      timeSpent: finishedSession.timeSpent || null
     });
 
     saveAttempt(attempt);
@@ -217,19 +285,23 @@ function updateProgressBadgeCount() {
   countEl.hidden = count === 0;
 }
 
-function startNewSession(packageId, mode = 'cat') {
-  const pkg = getPackageById(packageId);
+function startNewSession(packageId, mode = 'cat', customPkg = null) {
+  const pkg = customPkg || getPackageById(packageId);
   const settings = getSettings();
   const formation = FORMATION_PROFILES[settings.formationId] || FORMATION_PROFILES.umum;
-  const questionIds = buildSessionQuestions(pkg.id);
+  const questionIds = customPkg ? [...customPkg.questionIds] : buildSessionQuestions(pkg.id);
   const resolved = resolveQuestionsByIds(questionIds);
+  if (resolved.length === 0) {
+    showToast('Tidak ada soal yang tersedia untuk paket ini.');
+    return;
+  }
 
   const now = Date.now();
   const timing = createSessionTiming(pkg.durationMinutes, mode, now);
   const sessionData = {
     packageId: pkg.id,
     packageTitle: pkg.title,
-    isFullSkd: pkg.isFullSkd,
+    isFullSkd: Boolean(pkg.isFullSkd),
     mode,
     participantName: settings.participantName || '',
     formationId: formation.id,
@@ -238,6 +310,7 @@ function startNewSession(packageId, mode = 'cat') {
     answers: {},
     flagged: [],
     revealedIds: [],
+    timeSpent: {},
     currentIndex: 0,
     startedAtMs: now,
     ...timing
@@ -248,10 +321,10 @@ function startNewSession(packageId, mode = 'cat') {
   examController.start(sessionData, resolved);
 }
 
-function requestStartPackage(packageId, mode = 'cat') {
+function confirmOverwriteActiveSession(onConfirm) {
   const existing = getActiveSession();
   if (!existing) {
-    startNewSession(packageId, mode);
+    onConfirm();
     return;
   }
 
@@ -281,8 +354,57 @@ function requestStartPackage(packageId, mode = 'cat') {
   modalBackdrop.querySelector('#confirm-overwrite-btn')?.addEventListener('click', () => {
     closeModal();
     clearActiveSession();
-    startNewSession(packageId, mode);
+    onConfirm();
   });
+}
+
+function requestStartPackage(packageId, mode = 'cat') {
+  confirmOverwriteActiveSession(() => startNewSession(packageId, mode));
+}
+
+function requestStartCustomPackage(customPkg, mode = 'study') {
+  confirmOverwriteActiveSession(() => startNewSession(customPkg.id, mode, customPkg));
+}
+
+function startSubtopicPractice(category, subtopic) {
+  const ids = getQuestionIdsBySubtopic(category, subtopic);
+  if (ids.length === 0) {
+    showToast('Soal untuk sub-materi ini tidak ditemukan.');
+    return;
+  }
+  const customPkg = buildCustomPackage({
+    kind: 'subtopic',
+    questionIds: ids,
+    title: `Latihan Fokus ${category} — ${subtopic}`
+  });
+  requestStartCustomPackage(customPkg, 'study');
+}
+
+function startRetryImperfect(attempt, imperfectIds) {
+  if (!imperfectIds || imperfectIds.length === 0) {
+    showToast('Seluruh soal pada sesi ini sudah dijawab optimal.');
+    return;
+  }
+  const customPkg = buildCustomPackage({
+    kind: 'retry',
+    questionIds: imperfectIds,
+    title: `Latih Ulang Soal (${imperfectIds.length} Soal) — ${attempt.packageTitle}`
+  });
+  requestStartCustomPackage(customPkg, 'study');
+}
+
+function startUnseenPractice(unseenIds) {
+  if (!unseenIds || unseenIds.length === 0) {
+    showToast('Seluruh 125 soal di bank soal telah pernah Anda kerjakan!');
+    return;
+  }
+  const batch = unseenIds.slice(0, 30);
+  const customPkg = buildCustomPackage({
+    kind: 'unseen',
+    questionIds: batch,
+    title: `Latihan Soal Baru (${batch.length} Soal Belum Dijawab)`
+  });
+  requestStartCustomPackage(customPkg, 'study');
 }
 
 function resumeSavedSession({ updateHistory = true } = {}) {
@@ -321,8 +443,23 @@ function openAttemptReview(attemptId, { updateHistory = true, replaceHistory = f
     onGoToProgress: () => {
       openProgressPage();
     },
-    onRetakePackage: (pkgId, mode) => {
+    onRetakePackage: (pkgId, mode, sourceAttempt) => {
+      if (isCustomPackageId(pkgId) && sourceAttempt?.questionIds?.length) {
+        const rebuilt = buildCustomPackage({
+          kind: pkgId.replace(/^custom-/, '') || 'practice',
+          questionIds: sourceAttempt.questionIds,
+          title: sourceAttempt.packageTitle
+        });
+        requestStartCustomPackage(rebuilt, mode || 'study');
+        return;
+      }
       requestStartPackage(pkgId, mode);
+    },
+    onRetryImperfect: (sourceAttempt, imperfectIds) => {
+      startRetryImperfect(sourceAttempt, imperfectIds);
+    },
+    onPracticeSubtopic: (category, subtopic) => {
+      startSubtopicPractice(category, subtopic);
     },
     onShareAttempt: (targetAttempt) => {
       const text = formatShareableScoreText(targetAttempt, getShareSiteUrl());
@@ -345,7 +482,12 @@ function openProgressPage({ updateHistory = true } = {}) {
   const attempts = getAttempts();
 
   renderProgressView(views.progress, attempts, settings.formationId, {
+    settings,
+    allQuestions: ALL_QUESTIONS,
+    allSubtopics: ALL_SUBTOPICS,
     onOpenAttemptReview: (attemptId) => openAttemptReview(attemptId),
+    onPracticeSubtopic: (category, subtopic) => startSubtopicPractice(category, subtopic),
+    onPracticeUnseen: (unseenIds) => startUnseenPractice(unseenIds),
     onDeleteAttempt: (attemptId) => {
       deleteAttempt(attemptId);
       updateProgressBadgeCount();
@@ -370,6 +512,7 @@ function openProgressPage({ updateHistory = true } = {}) {
       try {
         const text = await file.text();
         const importedCount = importProgressPayload(text, { merge: true });
+        applyTheme(getSettings().theme);
         updateProgressBadgeCount();
         openProgressPage({ updateHistory: false });
         showToast(`Berhasil mengimpor ${importedCount} riwayat ujian.`);
@@ -423,6 +566,10 @@ function renderHomeView() {
   const activeFormation = FORMATION_PROFILES[settings.formationId] || FORMATION_PROFILES.umum;
   const attempts = getAttempts();
   const analytics = computeProgressAnalytics(attempts);
+  const packageStats = computePackageStats(attempts);
+  const recommendations = getStudyRecommendations(analytics.subtopicMastery, 3);
+  const coverage = computeBankCoverage(ALL_QUESTIONS, attempts);
+  const countdown = computeExamCountdown(settings.examDate);
   const activeSession = getActiveSession();
 
   const formationOptionsHtml = Object.values(FORMATION_PROFILES)
@@ -457,6 +604,7 @@ function renderHomeView() {
     `;
   }
 
+  // B5: Kartu paket dilengkapi riwayat skor terbaik & tautan cepat pembahasan terakhir
   const packagesHtml = EXAM_PACKAGES.map((pkg) => {
     const totalCount = pkg.counts.TWK + pkg.counts.TIU + pkg.counts.TKP;
     const compositionParts = [];
@@ -464,12 +612,27 @@ function renderHomeView() {
     if (pkg.counts.TIU > 0) compositionParts.push(`${pkg.counts.TIU} TIU`);
     if (pkg.counts.TKP > 0) compositionParts.push(`${pkg.counts.TKP} TKP`);
 
+    const stat = packageStats[pkg.id];
+    const historyStripHtml = stat
+      ? `
+        <div class="package-card__history">
+          <span class="mono-num">
+            Terbaik: <strong>${stat.bestScore}/${stat.maxScore}</strong> • ${stat.count}&times; (${escapeHtml(formatShortDate(stat.lastCompletedAt))})
+          </span>
+          <button type="button" class="link-btn" data-open-attempt="${escapeHtml(stat.lastAttemptId)}">
+            Pembahasan &rarr;
+          </button>
+        </div>
+      `
+      : '';
+
     return `
-      <article class="package-card">
+      <article class="package-card ${stat ? 'package-card--attempted' : ''}">
         <div class="package-card__top">
           <div class="package-card__badges">
             <span class="tag tag--${escapeHtml(pkg.badgeVariant)}">${escapeHtml(pkg.badge)}</span>
             <span class="tag tag--neutral">${pkg.durationMinutes} Menit</span>
+            ${stat ? `<span class="tag ${stat.bestPassed ? 'tag--pass' : 'tag--warn'}">${stat.bestPassed ? 'Pernah Lulus' : 'Perlu Ditingkatkan'}</span>` : ''}
           </div>
           <h3 class="package-card__title">${escapeHtml(pkg.title)}</h3>
           <p class="package-card__desc">${escapeHtml(pkg.description)}</p>
@@ -477,11 +640,12 @@ function renderHomeView() {
             <span>${totalCount} Soal (${compositionParts.join(' • ')})</span>
             <span>Maks ${totalCount * 5} Poin</span>
           </div>
+          ${historyStripHtml}
         </div>
 
         <div class="package-card__actions">
           <button type="button" class="btn btn--primary" data-start-pkg="${escapeHtml(pkg.id)}" data-start-mode="cat" id="start-cat-${escapeHtml(pkg.id)}">
-            Mulai Simulasi CAT
+            ${stat ? 'Ulangi Simulasi CAT' : 'Mulai Simulasi CAT'}
           </button>
           ${
             pkg.allowStudyMode
@@ -493,12 +657,117 @@ function renderHomeView() {
     `;
   }).join('');
 
+  // B6: Kartu metrik ke-1 dipersonalisasi bila pengguna sudah punya riwayat simulasi
+  const latestScored = analytics.latestScoredAttempt;
+  let firstCardHtml = `
+    <div class="metric-card">
+      <span class="metric-card__label">Bank Soal Tersedia</span>
+      <span class="metric-card__value">${ALL_QUESTIONS.length} Soal</span>
+      <span class="metric-card__hint">35 TWK • 40 TIU • 50 TKP + Pembahasan</span>
+    </div>
+  `;
+  if (latestScored) {
+    const margins = computeThresholdMargins(latestScored);
+    const thinWarning =
+      latestScored.passedOverall && margins.weakest?.status === 'thin'
+        ? `Lulus tipis (${margins.weakest.code} +${margins.weakest.margin})`
+        : latestScored.passedOverall
+        ? 'Memenuhi passing grade'
+        : 'Belum memenuhi ambang';
+    firstCardHtml = `
+      <div class="metric-card">
+        <span class="metric-card__label">Simulasi Terakhir</span>
+        <span class="metric-card__value">${latestScored.totalScore} / ${latestScored.maxTotalScore}</span>
+        <span class="metric-card__hint">
+          ${escapeHtml(thinWarning)} •
+          <button type="button" class="link-btn" data-open-attempt="${escapeHtml(latestScored.id)}">Buka pembahasan</button>
+        </span>
+      </div>
+    `;
+  }
+
   const bestScoreText =
     analytics.bestFullScore !== null
       ? `${analytics.bestFullScore} / 550`
-      : analytics.totalAttempts > 0
+      : analytics.scoredAttemptsCount > 0
       ? `${analytics.bestPercentage}%`
       : 'Belum Ada';
+
+  let bestHintText = 'Otomatis tercatat setiap selesai tes';
+  if (settings.targetScore && analytics.bestFullScore !== null) {
+    const gap = settings.targetScore - analytics.bestFullScore;
+    bestHintText =
+      gap <= 0
+        ? `Target ${settings.targetScore} poin tercapai! (Rata-rata ${analytics.avgFullScore})`
+        : `Kurang ${gap} poin menuju target ${settings.targetScore}`;
+  } else if (analytics.fullAttemptsCount > 0) {
+    bestHintText = `Rata-rata SKD: ${analytics.avgFullScore}`;
+  }
+
+  // C1: Bar Target Skor & Tanggal Ujian
+  let goalStatusHtml = '';
+  if (countdown) {
+    goalStatusHtml += `<span class="tag ${countdown.isPast ? 'tag--neutral' : 'tag--primary'} mono-num" id="goal-countdown-badge">${escapeHtml(countdown.badge)} • ${escapeHtml(countdown.label)}</span>`;
+  }
+  if (settings.targetScore) {
+    goalStatusHtml += `<span class="tag tag--neutral mono-num" id="goal-target-badge">Target SKD: ${settings.targetScore}/550</span>`;
+  }
+
+  // A1 + C4: Panel Langkah Belajar Berikutnya (hanya muncul bila pengguna sudah pernah latihan)
+  const nextStepHtml =
+    attempts.length > 0
+      ? `
+      <section class="panel-card home-insights-bar" aria-labelledby="home-next-step-heading">
+        <div class="home-insights-bar__head">
+          <div>
+            <h2 class="panel-card__title" id="home-next-step-heading">Rekomendasi Langkah Berikutnya</h2>
+            <p class="panel-subdesc" style="margin-bottom:0;">
+              Disusun otomatis dari riwayat latihan Anda • Cakupan bank soal saat ini: <strong class="mono-num">${coverage.seenCount}/${coverage.total}</strong> soal (${coverage.pct}%).
+            </p>
+          </div>
+          <div style="display:flex; gap: 0.45rem; flex-wrap: wrap;">
+            ${
+              coverage.unseenCount > 0
+                ? `<button type="button" class="btn btn--secondary btn--sm" id="home-btn-unseen">Latih ${coverage.unseenCount} Soal Baru</button>`
+                : ''
+            }
+            <button type="button" class="btn btn--ghost btn--sm" id="home-btn-open-progress">Detail Analitik &rarr;</button>
+          </div>
+        </div>
+        ${
+          recommendations.length > 0
+            ? `
+          <div class="home-reco-grid">
+            ${recommendations
+              .map(
+                (rec) => `
+                <div class="home-reco-chip">
+                  <div>
+                    <div style="display:flex; align-items:center; gap: 0.35rem;">
+                      <span class="tag tag--neutral">${escapeHtml(rec.category)}</span>
+                      <span class="tag ${rec.level === 'weak' ? 'tag--fail' : 'tag--warn'} mono-num">${rec.pct}%</span>
+                    </div>
+                    <div class="home-reco-chip__title">${escapeHtml(rec.subtopic)}</div>
+                  </div>
+                  <button
+                    type="button"
+                    class="btn btn--primary btn--sm"
+                    data-practice-cat="${escapeHtml(rec.category)}"
+                    data-practice-sub="${escapeHtml(rec.subtopic)}"
+                  >
+                    Latih &rarr;
+                  </button>
+                </div>
+              `
+              )
+              .join('')}
+          </div>
+        `
+            : `<p style="font-size: var(--text-sm); color: var(--status-pass); font-weight: 600; margin-top: var(--space-2);">Seluruh sub-materi yang pernah Anda kerjakan berada pada penguasaan &ge; 80%. Lanjutkan Simulasi Penuh Acak untuk menjaga kecepatan!</p>`
+        }
+      </section>
+    `
+      : '';
 
   views.home.innerHTML = `
     <div class="page-intro">
@@ -530,23 +799,48 @@ function renderHomeView() {
       </div>
     </div>
 
+    <div class="goal-bar" aria-label="Target Skor dan Tanggal Ujian">
+      <div class="goal-bar__inputs">
+        <div class="text-field text-field--compact">
+          <label class="text-field__label" for="target-score-input">Target Skor SKD:</label>
+          <input
+            type="number"
+            id="target-score-input"
+            class="text-field__input mono-num"
+            min="1"
+            max="550"
+            placeholder="mis. 400"
+            value="${settings.targetScore ?? ''}"
+          />
+        </div>
+        <div class="text-field text-field--compact">
+          <label class="text-field__label" for="exam-date-input">Tanggal Tes:</label>
+          <input
+            type="date"
+            id="exam-date-input"
+            class="text-field__input mono-num"
+            value="${escapeHtml(settings.examDate || '')}"
+          />
+        </div>
+      </div>
+      <div class="goal-bar__badges" id="goal-bar-badges">
+        ${goalStatusHtml || `<span style="font-size: var(--text-xs); color: var(--ink-muted);">Opsional: isi target skor &amp; jadwal tes untuk memantau garis target di grafik.</span>`}
+      </div>
+    </div>
+
     ${resumeBannerHtml}
 
     <div class="metrics-strip">
-      <div class="metric-card">
-        <span class="metric-card__label">Bank Soal Tersedia</span>
-        <span class="metric-card__value">${ALL_QUESTIONS.length} Soal</span>
-        <span class="metric-card__hint">35 TWK • 40 TIU • 50 TKP + Pembahasan</span>
-      </div>
+      ${firstCardHtml}
       <div class="metric-card">
         <span class="metric-card__label">Riwayat Percobaan</span>
         <span class="metric-card__value">${analytics.totalAttempts} Kali</span>
-        <span class="metric-card__hint">${analytics.passCount} kali lulus passing grade</span>
+        <span class="metric-card__hint">${analytics.passCount} simulasi lulus ambang${countdown && !countdown.isPast ? ` • ${escapeHtml(countdown.badge)} ujian` : ''}</span>
       </div>
       <div class="metric-card">
         <span class="metric-card__label">Capaian Terbaik</span>
         <span class="metric-card__value">${bestScoreText}</span>
-        <span class="metric-card__hint">${analytics.fullAttemptsCount > 0 ? `Rata-rata SKD: ${analytics.avgFullScore}` : 'Otomatis tercatat setiap selesai tes'}</span>
+        <span class="metric-card__hint">${escapeHtml(bestHintText)}</span>
       </div>
       <div class="metric-card">
         <span class="metric-card__label">Ambang Aktif (${escapeHtml(activeFormation.label)})</span>
@@ -562,6 +856,8 @@ function renderHomeView() {
         }</span>
       </div>
     </div>
+
+    ${nextStepHtml}
 
     <div class="section-header">
       <h2 class="section-header__title">Pilih Paket Simulasi &amp; Latihan Soal</h2>
@@ -626,6 +922,17 @@ function renderHomeView() {
     showToast(`Target evaluasi diubah ke ${FORMATION_PROFILES[e.target.value]?.label}.`);
   });
 
+  views.home.querySelector('#target-score-input')?.addEventListener('change', (e) => {
+    const val = e.target.value.trim();
+    saveSettings({ targetScore: val === '' ? null : Number(val) });
+    renderHomeView();
+  });
+
+  views.home.querySelector('#exam-date-input')?.addEventListener('change', (e) => {
+    saveSettings({ examDate: e.target.value });
+    renderHomeView();
+  });
+
   views.home.querySelector('#btn-resume-session')?.addEventListener('click', () => {
     resumeSavedSession();
   });
@@ -634,6 +941,29 @@ function renderHomeView() {
     clearActiveSession();
     renderHomeView();
     showToast('Sesi ujian yang tertunda telah dihapus.');
+  });
+
+  views.home.querySelector('#home-btn-unseen')?.addEventListener('click', () => {
+    startUnseenPractice(coverage.unseenIds);
+  });
+
+  views.home.querySelector('#home-btn-open-progress')?.addEventListener('click', () => {
+    openProgressPage();
+  });
+
+  views.home.querySelectorAll('[data-practice-cat]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      startSubtopicPractice(
+        btn.getAttribute('data-practice-cat'),
+        btn.getAttribute('data-practice-sub')
+      );
+    });
+  });
+
+  views.home.querySelectorAll('[data-open-attempt]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      openAttemptReview(btn.getAttribute('data-open-attempt'));
+    });
   });
 
   views.home.querySelectorAll('[data-start-pkg]').forEach((btn) => {
@@ -713,6 +1043,15 @@ document.getElementById('nav-btn-share-site')?.addEventListener('click', () => {
   });
 });
 
+document.getElementById('nav-btn-theme')?.addEventListener('click', () => {
+  const current = resolveEffectiveTheme(getSettings().theme);
+  const next = current === 'dark' ? 'light' : 'dark';
+  saveSettings({ theme: next });
+  applyTheme(next);
+  showToast(next === 'dark' ? 'Tema gelap diaktifkan.' : 'Tema terang diaktifkan.');
+});
+
 // Inisialisasi Awal
+applyTheme(getSettings().theme);
 updateProgressBadgeCount();
 handleRouteChange();

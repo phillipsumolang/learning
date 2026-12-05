@@ -11,11 +11,12 @@ Aplikasi web latihan ujian **Seleksi Kompetensi Dasar (SKD) CPNS** berstandar **
 - **Mode Simulasi CAT & Mode Belajar**:
   - **Simulasi CAT SKD Penuh (110 Soal / 100 Menit)** dengan timer hitung mundur akurat, penanda *Ragu-Ragu*, filter nomor soal, pintasan keyboard (`A–E`, `←/→`, `R`), dan *auto-save* sesi bila halaman tertutup/ter-refresh.
   - **Tryout Sprint 30 Soal (25 Menit)** & **Latihan Fokus per Subtes (TWK / TIU / TKP)** dengan opsi *Mode Belajar* (cek kunci dan pembahasan langsung).
-- **Analitik Progress Nilai Setiap Testing**:
-  - Grafik SVG interaktif tren perkembangan skor **Total SKD**, **TWK**, **TIU**, dan **TKP** dibandingkan garis *passing grade* resmi.
-  - Evaluasi penguasaan per sub-materi untuk mendeteksi topik terlemah.
-  - Riwayat lengkap setiap ujian dengan akses meninjau kembali pembahasan kapan saja.
-  - Penyimpanan otomatis di `localStorage` dilengkapi fitur **Export & Import JSON**.
+  - **Latihan Adaptif Berbasis Riwayat**: satu klik untuk melatih sub-materi terlemah, mengulang soal yang salah/kosong dari ujian sebelumnya, atau mengerjakan soal bank yang belum pernah dijawab.
+- **Analitik Progress & Evaluasi Mendalam**:
+  - Grafik SVG interaktif tren perkembangan skor **Total SKD**, **TWK**, **TIU**, dan **TKP** beserta garis ambang resmi dan **Target Skor** pribadi + hitung mundur **Tanggal Ujian**.
+  - **Evaluasi Jarak Aman Ambang Batas** (mendeteksi kelulusan tipis yang rawan), **Analisis Kecepatan per Soal**, serta **Peta Nomor Jawaban** interaktif di halaman pembahasan.
+  - Peta penguasaan seluruh **19 sub-materi** per kategori, **Kalender Konsistensi (Streak 8 Minggu)**, dan pelacak cakupan bank soal.
+  - Riwayat lengkap responsif (tabel desktop & kartu mobile), tema **Terang / Gelap**, dan penyimpanan otomatis di `localStorage` lengkap dengan **Export & Import JSON**.
 
 ## Menjalankan Secara Lokal
 

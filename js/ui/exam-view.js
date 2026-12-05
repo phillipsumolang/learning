@@ -45,35 +45,65 @@ export class ExamController {
     this.gridFilter = 'all'; // 'all' | 'blank' | 'flagged'
     this.isMobileDrawerOpen = false;
     this.timerInterval = null;
+    this.questionEnteredAtMs = null;
     this.boundKeyHandler = this.handleKeyDown.bind(this);
     this.boundPageHide = this.handlePageHide.bind(this);
+    this.boundVisibilityChange = this.handleVisibilityChange.bind(this);
   }
 
   isActive() {
     return Boolean(this.session);
   }
 
+  flushActiveQuestionTime(nowMs = Date.now()) {
+    if (!this.session || this.questionEnteredAtMs === null) return;
+    const q = this.questions[this.session.currentIndex];
+    if (q) {
+      const deltaSec = Math.max(0, (nowMs - this.questionEnteredAtMs) / 1000);
+      // Batasi lonjakan tidak wajar per-segmen (mis. browser tidur) maks 30 menit
+      const capped = Math.min(1800, deltaSec);
+      const prev = this.session.timeSpent[q.id] || 0;
+      this.session.timeSpent[q.id] = Math.round((prev + capped) * 10) / 10;
+    }
+    this.questionEnteredAtMs = nowMs;
+  }
+
+  handleVisibilityChange() {
+    if (!this.session) return;
+    if (document.visibilityState === 'hidden') {
+      this.flushActiveQuestionTime(Date.now());
+      this.questionEnteredAtMs = null;
+      saveActiveSession(this.session);
+    } else if (document.visibilityState === 'visible') {
+      this.questionEnteredAtMs = Date.now();
+    }
+  }
+
   start(sessionData, resolvedQuestions) {
     this.stopTimer();
+    const nowMs = Date.now();
     const prepared = resumeSessionTiming(
       {
         ...sessionData,
         answers: { ...(sessionData.answers || {}) },
         flagged: [...(sessionData.flagged || [])],
         revealedIds: [...(sessionData.revealedIds || [])],
+        timeSpent: { ...(sessionData.timeSpent || {}) },
         currentIndex: Number.isInteger(sessionData.currentIndex) ? sessionData.currentIndex : 0
       },
-      Date.now()
+      nowMs
     );
 
     this.session = prepared;
     this.questions = resolvedQuestions;
     this.gridFilter = 'all';
     this.isMobileDrawerOpen = false;
+    this.questionEnteredAtMs = nowMs;
 
     document.body.classList.add('exam-mode');
     window.addEventListener('keydown', this.boundKeyHandler);
     window.addEventListener('pagehide', this.boundPageHide);
+    document.addEventListener('visibilitychange', this.boundVisibilityChange);
 
     this.persist({ pause: false });
     this.renderShell();
@@ -84,10 +114,12 @@ export class ExamController {
 
   cleanup() {
     this.stopTimer();
+    this.questionEnteredAtMs = null;
     this.isMobileDrawerOpen = false;
     document.body.classList.remove('exam-mode');
     window.removeEventListener('keydown', this.boundKeyHandler);
     window.removeEventListener('pagehide', this.boundPageHide);
+    document.removeEventListener('visibilitychange', this.boundVisibilityChange);
   }
 
   stopTimer() {
@@ -104,7 +136,12 @@ export class ExamController {
 
   persist({ pause = false } = {}) {
     if (!this.session) return;
-    checkpointSessionTiming(this.session, { pause }, Date.now());
+    const nowMs = Date.now();
+    this.flushActiveQuestionTime(nowMs);
+    if (pause) {
+      this.questionEnteredAtMs = null;
+    }
+    checkpointSessionTiming(this.session, { pause }, nowMs);
     saveActiveSession(this.session);
   }
 
@@ -623,6 +660,7 @@ export class ExamController {
 
   goToIndex(nextIdx) {
     if (nextIdx < 0 || nextIdx >= this.questions.length) return;
+    this.flushActiveQuestionTime(Date.now());
     this.session.currentIndex = nextIdx;
     this.persist({ pause: false });
     this.renderActiveQuestion();
@@ -688,8 +726,12 @@ export class ExamController {
 
   finalizeExam() {
     if (!this.session) return;
+    this.flushActiveQuestionTime(Date.now());
     const elapsedSeconds = this.getElapsedSeconds();
-    const finishedSession = { ...this.session };
+    const finishedSession = {
+      ...this.session,
+      timeSpent: { ...(this.session.timeSpent || {}) }
+    };
     clearActiveSession();
     this.cleanup();
     this.session = null;
