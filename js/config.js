@@ -78,5 +78,6 @@ export const PUBLIC_SITE_URL = 'https://phillipsumolang.github.io/learning/';
 export const STORAGE_KEYS = {
   ATTEMPTS: 'cpns_cat_attempts_v1',
   ACTIVE_SESSION: 'cpns_cat_active_session_v1',
-  SETTINGS: 'cpns_cat_settings_v1'
+  SETTINGS: 'cpns_cat_settings_v1',
+  LEARN_PROGRESS: 'cpns_cat_learn_progress_v1'
 };

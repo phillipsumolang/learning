@@ -1,4 +1,5 @@
 import { resolveQuestionsByIds } from '../data/packages.js';
+import { getRecommendedTrickForQuestion } from '../data/math-tricks.js';
 import { evaluateSingleQuestion, isPracticeDrillAttempt } from '../engine/scoring.js';
 import {
   computeThresholdMargins,
@@ -44,7 +45,8 @@ export function renderReviewView(
     onRetakePackage,
     onShareAttempt,
     onRetryImperfect,
-    onPracticeSubtopic
+    onPracticeSubtopic,
+    onOpenLearnModule
   }
 ) {
   const questions = resolveQuestionsByIds(attempt.questionIds);
@@ -496,11 +498,30 @@ export function renderReviewView(
                 <span class="mono-num">Opsi Optimal: ${escapeHtml(outcome.correctKey)}</span>
               </div>
               <p class="explanation-box__text">${escapeHtml(q.explanation)}</p>
+              ${(() => {
+                const trick = onOpenLearnModule ? getRecommendedTrickForQuestion(q) : null;
+                if (!trick) return '';
+                return `
+                  <div class="explanation-trick-link">
+                    <button type="button" class="btn btn--secondary btn--xs" data-open-trick="${escapeHtml(trick.id)}">
+                      ⚡ Pelajari Trik Cepat: ${escapeHtml(trick.title)} &rarr;
+                    </button>
+                  </div>
+                `;
+              })()}
             </div>
           </article>
         `;
       })
       .join('');
+
+    if (onOpenLearnModule) {
+      listEl.querySelectorAll('[data-open-trick]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          onOpenLearnModule(btn.getAttribute('data-open-trick'));
+        });
+      });
+    }
   };
 
   const jumpToQuestionNumber = (num) => {

@@ -1911,3 +1911,715 @@
     flex-wrap: wrap;
   }
 }
+
+/* ==========================================================================
+   Tipografi Matematika (Pecahan Vertikal & Coret Silang) + Ruang Materi & Drill
+   ========================================================================== */
+
+.math-expr {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.28em;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.98rem;
+  line-height: 1.45;
+  color: var(--ink-primary);
+}
+
+.math-expr--lg {
+  font-size: 1.18rem;
+  font-weight: 600;
+}
+
+.math-expr--xl {
+  font-size: clamp(1.2rem, 2.6vw, 1.55rem);
+  font-weight: 700;
+  justify-content: center;
+}
+
+.math-frac {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  vertical-align: middle;
+  line-height: 1.1;
+  margin: 0 0.14em;
+  font-size: 0.9em;
+}
+
+.math-frac__num {
+  padding: 0 0.3em 0.12em;
+  border-bottom: 1.5px solid currentColor;
+  text-align: center;
+  min-width: 1.35em;
+}
+
+.math-frac__den {
+  padding: 0.14em 0.3em 0;
+  text-align: center;
+  min-width: 1.35em;
+}
+
+.math-mixed {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.08em;
+}
+
+.math-mixed__whole {
+  font-weight: 700;
+}
+
+/* Gaya coret silang ala papan tulis Olimpiade */
+.math-cancel {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 0.12em;
+}
+
+.math-cancel__old {
+  position: relative;
+  opacity: 0.62;
+}
+
+.math-cancel__old::after {
+  content: '';
+  position: absolute;
+  left: -3px;
+  right: -3px;
+  top: 50%;
+  height: 2px;
+  border-radius: 2px;
+  transform: rotate(-28deg);
+  background-color: var(--status-danger);
+}
+
+.math-cancel--b .math-cancel__old::after {
+  background-color: var(--accent-primary);
+}
+
+.math-cancel--c .math-cancel__old::after {
+  background-color: var(--status-flag);
+}
+
+.math-cancel__rep {
+  display: inline-block;
+  font-size: 0.8em;
+  font-weight: 800;
+  margin-left: 0.24em;
+  transform: translateY(-0.38em);
+  line-height: 1;
+  color: var(--status-danger);
+}
+
+.math-cancel__rep--b {
+  color: var(--accent-primary);
+}
+
+.math-cancel__rep--c {
+  color: var(--status-flag);
+}
+
+/* Tautan Trik Cepat di kotak pembahasan review */
+.explanation-trick-link {
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px dashed var(--border-subtle);
+}
+
+/* Strip Progress & Pencarian Materi */
+.learn-progress-strip {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  padding: var(--space-3) var(--space-5);
+  margin-bottom: var(--space-6);
+  box-shadow: var(--shadow-xs);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+}
+
+.learn-progress-strip__left {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  font-size: var(--text-sm);
+}
+
+.learn-search-field .text-field__input {
+  width: 195px;
+}
+
+/* Layout Master-Detail Ruang Materi */
+.learn-layout {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: var(--space-6);
+  align-items: start;
+}
+
+.learn-sidebar {
+  position: sticky;
+  top: 5.5rem;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  padding: var(--space-4);
+  box-shadow: var(--shadow-xs);
+}
+
+.learn-sidebar__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: var(--space-3);
+  margin-bottom: var(--space-3);
+  border-bottom: 1px solid var(--border-subtle);
+  font-size: var(--text-sm);
+}
+
+.learn-sidebar__list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.learn-mod-btn {
+  width: 100%;
+  text-align: left;
+  background-color: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  padding: 0.6rem 0.65rem;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  cursor: pointer;
+  color: var(--ink-primary);
+  transition: background-color var(--transition-fast), border-color var(--transition-fast);
+}
+
+.learn-mod-btn:hover {
+  background-color: var(--bg-canvas);
+}
+
+.learn-mod-btn.is-active {
+  background-color: var(--accent-primary-soft);
+  border-color: var(--accent-primary-border);
+}
+
+.learn-mod-btn__num {
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-subtle);
+  color: var(--ink-secondary);
+  font-size: 0.72rem;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.learn-mod-btn.is-active .learn-mod-btn__num {
+  background-color: var(--accent-primary);
+  color: var(--ink-inverse);
+}
+
+.learn-mod-btn__num.is-done {
+  background-color: var(--status-pass-soft);
+  color: var(--status-pass);
+}
+
+.learn-mod-btn__body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.learn-mod-btn__title {
+  font-size: var(--text-xs);
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.learn-mod-btn__meta {
+  font-size: 0.7rem;
+  color: var(--ink-muted);
+}
+
+/* Pembaca Modul Aktif */
+.learn-main {
+  min-width: 0;
+}
+
+.learn-reader {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.learn-reader__top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding-bottom: var(--space-5);
+  border-bottom: 1px solid var(--border-subtle);
+  flex-wrap: wrap;
+}
+
+.learn-reader__title {
+  font-size: var(--text-2xl);
+  margin-bottom: var(--space-2);
+}
+
+.learn-reader__summary {
+  font-size: var(--text-sm);
+  color: var(--ink-secondary);
+  max-width: 640px;
+}
+
+.learn-section__heading {
+  font-size: var(--text-lg);
+  margin-bottom: var(--space-3);
+}
+
+.learn-section__head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-3);
+}
+
+.trick-rules-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.trick-rule-card {
+  background-color: var(--bg-canvas);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
+}
+
+.trick-rule-card__title {
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--ink-primary);
+  margin-bottom: 0.35rem;
+}
+
+.trick-rule-card__text {
+  font-size: var(--text-xs);
+  color: var(--ink-secondary);
+  line-height: 1.6;
+}
+
+/* Tabel Sakti & Mode Uji Hafalan */
+.cheat-table-block {
+  margin-top: var(--space-4);
+}
+
+.cheat-table-block:first-of-type {
+  margin-top: 0;
+}
+
+.cheat-table-block__title {
+  font-size: var(--text-sm);
+  color: var(--ink-secondary);
+  margin-bottom: var(--space-2);
+}
+
+.cheat-table {
+  width: 100%;
+  min-width: 540px;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+  background-color: var(--bg-canvas);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.cheat-table th,
+.cheat-table td {
+  padding: 0.65rem 0.85rem;
+  text-align: left;
+  border-bottom: 1px solid var(--border-subtle);
+  vertical-align: middle;
+}
+
+.cheat-table th {
+  font-size: var(--text-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ink-muted);
+  background-color: var(--bg-subtle);
+}
+
+.cheat-table tr:last-child td {
+  border-bottom: none;
+}
+
+.cheat-table__expr {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: var(--text-base);
+}
+
+.mask-chip {
+  border: 1px dashed var(--accent-primary-border);
+  background-color: var(--accent-primary-soft);
+  color: var(--accent-primary);
+  border-radius: var(--radius-sm);
+  padding: 0.2rem 0.55rem;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mask-chip:hover {
+  background-color: var(--accent-primary);
+  color: var(--ink-inverse);
+}
+
+.mask-revealed {
+  display: inline-block;
+  padding: 0.15rem 0.45rem;
+  border-radius: var(--radius-sm);
+  background-color: var(--status-pass-soft);
+  color: var(--status-pass);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* Papan Contoh Soal Bertahap */
+.worked-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.worked-card {
+  background-color: var(--bg-canvas);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  padding: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.worked-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.worked-card__title {
+  font-size: var(--text-base);
+}
+
+.worked-card__controls {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.worked-card__problem {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-left: 4px solid var(--accent-primary);
+  border-radius: var(--radius-md);
+  padding: var(--space-4) var(--space-5);
+}
+
+.worked-card__problem-label {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--accent-primary);
+  margin-bottom: 0.35rem;
+}
+
+.worked-compare {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  font-size: var(--text-xs);
+}
+
+.worked-compare__slow {
+  padding: 0.25rem 0.6rem;
+  border-radius: var(--radius-sm);
+  background-color: var(--status-danger-soft);
+  color: var(--status-danger);
+  font-weight: 600;
+}
+
+.worked-compare__fast {
+  padding: 0.25rem 0.6rem;
+  border-radius: var(--radius-sm);
+  background-color: var(--status-pass-soft);
+  color: var(--status-pass);
+  font-weight: 600;
+}
+
+.worked-steps-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.worked-step {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
+}
+
+.worked-step__label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: var(--text-xs);
+  font-weight: 700;
+  color: var(--ink-secondary);
+  margin-bottom: var(--space-2);
+}
+
+.worked-step__badge {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background-color: var(--accent-primary-soft);
+  color: var(--accent-primary);
+  display: grid;
+  place-items: center;
+  font-size: 0.72rem;
+  flex-shrink: 0;
+}
+
+.worked-step__expr {
+  padding: var(--space-2) var(--space-3);
+  background-color: var(--bg-canvas);
+  border-radius: var(--radius-sm);
+  margin-bottom: var(--space-2);
+  width: 100%;
+}
+
+.worked-step__note {
+  font-size: var(--text-xs);
+  color: var(--ink-secondary);
+  line-height: 1.55;
+}
+
+.worked-steps-empty {
+  font-size: var(--text-sm);
+  color: var(--ink-secondary);
+  padding: var(--space-4);
+  text-align: center;
+  background-color: var(--bg-surface);
+  border: 1px dashed var(--border-default);
+  border-radius: var(--radius-md);
+}
+
+.worked-card__answer {
+  padding: 0.6rem 0.9rem;
+  border-radius: var(--radius-md);
+  background-color: var(--status-pass-soft);
+  color: var(--status-pass);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  align-self: flex-start;
+}
+
+.learn-reader__footer {
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.learn-reader__nav {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.learn-reader__cta {
+  display: flex;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+/* Arena Mini-Drill Hitung Cepat */
+.drill-panel {
+  max-width: 820px;
+  margin: 0 auto;
+}
+
+.drill-modes-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--space-3);
+}
+
+.drill-mode-card {
+  text-align: left;
+  background-color: var(--bg-canvas);
+  border: 1.5px solid var(--border-default);
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  cursor: pointer;
+  color: var(--ink-primary);
+  transition: border-color var(--transition-fast), background-color var(--transition-fast);
+}
+
+.drill-mode-card:hover {
+  border-color: var(--accent-primary);
+}
+
+.drill-mode-card.is-selected {
+  background-color: var(--accent-primary-soft);
+  border-color: var(--accent-primary);
+}
+
+.drill-mode-card__top {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.35rem;
+  font-size: var(--text-sm);
+}
+
+.drill-mode-card__desc {
+  font-size: var(--text-xs);
+  color: var(--ink-secondary);
+}
+
+.drill-hud {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-3);
+}
+
+.drill-prompt {
+  width: 100%;
+  padding: var(--space-6) var(--space-4);
+  margin-bottom: var(--space-5);
+  background-color: var(--bg-canvas);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  text-align: center;
+}
+
+.drill-options-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin-bottom: var(--space-5);
+}
+
+.drill-opt-btn {
+  align-items: center;
+  padding: 0.85rem 1rem;
+}
+
+.drill-opt-btn__val {
+  font-size: var(--text-lg);
+  font-weight: 700;
+}
+
+.drill-result {
+  text-align: center;
+  padding: var(--space-6) var(--space-4);
+}
+
+@media (max-width: 960px) {
+  .learn-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .learn-sidebar {
+    position: static;
+  }
+
+  .learn-sidebar__list {
+    flex-direction: row;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .learn-mod-btn {
+    flex: 0 0 215px;
+    border-color: var(--border-subtle);
+    background-color: var(--bg-canvas);
+  }
+}
+
+@media (max-width: 640px) {
+  .learn-search-field {
+    width: 100%;
+  }
+
+  .learn-search-field .text-field__input {
+    width: 100%;
+  }
+
+  .trick-rules-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cheat-table {
+    min-width: 0;
+    font-size: var(--text-xs);
+  }
+
+  .cheat-table th,
+  .cheat-table td {
+    padding: 0.5rem 0.5rem;
+  }
+
+  .cheat-table th:last-child,
+  .cheat-table td:last-child {
+    display: none;
+  }
+
+  .drill-options-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .learn-reader__cta .btn {
+    width: 100%;
+  }
+}

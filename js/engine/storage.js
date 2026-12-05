@@ -129,12 +129,82 @@ export function clearAllAttempts(customStorage) {
   safeWriteJson(STORAGE_KEYS.ATTEMPTS, [], customStorage);
 }
 
+function normalizeLearnProgress(raw = {}) {
+  const completedModuleIds = Array.isArray(raw?.completedModuleIds)
+    ? [...new Set(raw.completedModuleIds.filter((id) => typeof id === 'string' && id.trim()))]
+    : [];
+  const drillBest = {};
+  if (raw?.drillBest && typeof raw.drillBest === 'object') {
+    for (const [mode, rec] of Object.entries(raw.drillBest)) {
+      if (
+        rec &&
+        typeof rec.score === 'number' &&
+        typeof rec.total === 'number' &&
+        typeof rec.avgSec === 'number'
+      ) {
+        drillBest[mode] = {
+          score: rec.score,
+          total: rec.total,
+          avgSec: Math.round(rec.avgSec * 10) / 10,
+          updatedAt: typeof rec.updatedAt === 'string' ? rec.updatedAt : new Date().toISOString()
+        };
+      }
+    }
+  }
+  return { completedModuleIds, drillBest };
+}
+
+export function getLearnProgress(customStorage) {
+  const raw = safeReadJson(STORAGE_KEYS.LEARN_PROGRESS, {}, customStorage);
+  return normalizeLearnProgress(raw);
+}
+
+export function saveLearnProgress(data, customStorage) {
+  const normalized = normalizeLearnProgress(data);
+  safeWriteJson(STORAGE_KEYS.LEARN_PROGRESS, normalized, customStorage);
+  return normalized;
+}
+
+export function toggleModuleCompleted(moduleId, customStorage) {
+  const current = getLearnProgress(customStorage);
+  const exists = current.completedModuleIds.includes(moduleId);
+  const nextIds = exists
+    ? current.completedModuleIds.filter((id) => id !== moduleId)
+    : [...current.completedModuleIds, moduleId];
+  return saveLearnProgress({ ...current, completedModuleIds: nextIds }, customStorage);
+}
+
+export function recordDrillBest(mode, { score, total, avgSec }, customStorage) {
+  const current = getLearnProgress(customStorage);
+  const prev = current.drillBest[mode];
+  const roundedAvg = Math.round(Number(avgSec || 0) * 10) / 10;
+  const isBetter =
+    !prev ||
+    score > prev.score ||
+    (score === prev.score && roundedAvg > 0 && roundedAvg < prev.avgSec);
+
+  if (!isBetter) return { progress: current, isNewRecord: false };
+
+  const nextBest = {
+    ...current.drillBest,
+    [mode]: {
+      score,
+      total,
+      avgSec: roundedAvg,
+      updatedAt: new Date().toISOString()
+    }
+  };
+  const saved = saveLearnProgress({ ...current, drillBest: nextBest }, customStorage);
+  return { progress: saved, isNewRecord: true };
+}
+
 export function serializeExportPayload(customStorage) {
   const payload = {
     schema: 'cpns-cat-progress-v1',
     exportedAt: new Date().toISOString(),
     settings: getSettings(customStorage),
-    attempts: getAttempts(customStorage)
+    attempts: getAttempts(customStorage),
+    learnProgress: getLearnProgress(customStorage)
   };
   return JSON.stringify(payload, null, 2);
 }
@@ -163,13 +233,33 @@ export function parseAndValidateImportPayload(jsonText) {
 
   return {
     settings: parsed.settings || { formationId: 'umum' },
-    attempts: validAttempts
+    attempts: validAttempts,
+    learnProgress: parsed.learnProgress ? normalizeLearnProgress(parsed.learnProgress) : null
   };
 }
 
 export function importProgressPayload(jsonText, { merge = true } = {}, customStorage) {
-  const { settings, attempts: incoming } = parseAndValidateImportPayload(jsonText);
+  const { settings, attempts: incoming, learnProgress } = parseAndValidateImportPayload(jsonText);
   saveSettings(settings, customStorage);
+
+  if (learnProgress) {
+    if (!merge) {
+      saveLearnProgress(learnProgress, customStorage);
+    } else {
+      const existingLearn = getLearnProgress(customStorage);
+      const mergedIds = [
+        ...new Set([...existingLearn.completedModuleIds, ...learnProgress.completedModuleIds])
+      ];
+      const mergedBest = { ...existingLearn.drillBest };
+      for (const [mode, rec] of Object.entries(learnProgress.drillBest)) {
+        const cur = mergedBest[mode];
+        if (!cur || rec.score > cur.score || (rec.score === cur.score && rec.avgSec < cur.avgSec)) {
+          mergedBest[mode] = rec;
+        }
+      }
+      saveLearnProgress({ completedModuleIds: mergedIds, drillBest: mergedBest }, customStorage);
+    }
+  }
 
   if (!merge) {
     safeWriteJson(STORAGE_KEYS.ATTEMPTS, incoming, customStorage);
