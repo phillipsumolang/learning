@@ -240,31 +240,32 @@ export const MATH_TRICK_MODULES = [
     summary:
       'Ganti perkalian berat dengan trik ×5/×25/×125, ×11, ×99, dan gunakan Trik Angka Satuan (Last Digit) untuk menebak opsi pilihan ganda dalam hitungan detik.',
     relatedSubtopics: ['Numerik - Berhitung'],
-    relatedQuestionIds: ['tiu-16', 'tiu-18'],
-    keywords: ['perkalian', 'satuan', 'last digit', '125', '25', '11', '99', 'ciri bagi', 'estimasi'],
+    relatedQuestionIds: ['tiu-16', 'tiu-18', 'tiu-51', 'tiu-53', 'tiu-54'],
+    keywords: ['perkalian', 'satuan', 'last digit', '125', '25', '11', '99', 'ciri bagi', 'estimasi', 'distributif', 'faktor'],
     rules: [
       {
-        title: '1. Trik Kali/Bagi 5, 25, dan 125',
+        title: '1. Trik Sifat Distributif (Keluarkan Faktor Kembar)',
+        text: 'a×k + b×k = (a + b) × k! Melihat 76,4 × 9 + 23,6 × 9? Jangan kalikan desimalnya — keluarkan 9, jumlahkan 76,4 + 23,6 = 100, lalu 100 × 9 = 900 dalam 3 detik!'
+      },
+      {
+        title: '2. Trik Kali/Bagi 5, 25, dan 125',
         text: '×5 = bagi 2 lalu ×10; ×25 = bagi 4 lalu ×100; ×125 = bagi 8 lalu ×1000. Sebaliknya, ÷25 = ×4 lalu geser koma 2 langkah ke kiri!'
       },
       {
-        title: '2. Trik Angka Satuan (Last Digit) Pilihan Ganda',
+        title: '3. Trik Angka Satuan (Last Digit) Pilihan Ganda',
         text: 'Jika opsi A–E memiliki angka terakhir berbeda, cukup hitung digit satuan dari setiap suku! Contoh: 197×203 + 18×24 → satuan (7×3) + (8×4) = 1 + 2 = 3 → langsung pilih opsi berakhiran 3.'
       },
       {
-        title: '3. Trik Perkalian ×9, ×99, dan ×11',
-        text: 'a × 99 = 100a − a (mis. 47 × 99 = 4.700 − 47 = 4.653). Untuk 2 digit × 11: sisipkan jumlah digitnya di tengah (35 × 11 = 3(3+5)5 = 385).'
-      },
-      {
-        title: '4. Ciri Habis Dibagi untuk Coret Cepat',
-        text: 'Habis dibagi 3/9: jumlah semua digit habis dibagi 3/9. Habis dibagi 4: 2 digit terakhir habis dibagi 4. Habis dibagi 8: 3 digit terakhir habis dibagi 8.'
+        title: '4. Trik ×99, ×11, & Ciri Habis Dibagi',
+        text: 'a × 99 = 100a − a; ab × 11 = a|(a+b)|b. Habis dibagi 3/9 jika jumlah digit habis dibagi 3/9; habis dibagi 4 jika 2 digit terakhir habis dibagi 4.'
       }
     ],
     cheatTables: [
       {
-        title: 'Konversi Operasi Hitung Cepat',
+        title: 'Konversi Operasi Hitung Cepat & Distributif',
         maskable: true,
         rows: [
+          { exprHtml: 'a&times;k + b&times;k', decimal: '(a + b) &times; k', percent: '76,4&times;9 + 23,6&times;9 = 900', note: 'Keluarkan faktor kembar' },
           { exprHtml: '&times; 5', decimal: '&divide; 2 lalu &times; 10', percent: '48 &times; 5 = 240', note: 'Lebih cepat dibagi 2' },
           { exprHtml: '&times; 25', decimal: '&divide; 4 lalu &times; 100', percent: '36 &times; 25 = 900', note: '36÷4 = 9 → 900' },
           { exprHtml: '&times; 125', decimal: '&divide; 8 lalu &times; 1000', percent: '64 &times; 125 = 8.000', note: '64÷8 = 8 → 8.000' },
@@ -276,7 +277,26 @@ export const MATH_TRICK_MODULES = [
     ],
     workedExamples: [
       {
-        title: 'Contoh 1 — Kombinasi ×125 dan ×25 Tanpa Kertas',
+        title: 'Contoh 1 — Sifat Distributif Faktor Kembar (Pola TIU-51)',
+        problemHtml: '76,4 &times; 9 + 23,6 &times; 9',
+        ordinaryTime: '~45 detik (dua perkalian desimal manual)',
+        olympiadTime: '~4 detik (keluarkan 9 → 100 × 9)',
+        steps: [
+          {
+            label: 'Langkah 1 — Keluarkan Pengali Kembar (9)',
+            exprHtml: '(76,4 + 23,6) &times; 9',
+            note: 'Perhatikan kedua suku sama-sama dikali 9, sedangkan ekor desimal ,4 dan ,6 saling melengkapi jadi bilangan bulat.'
+          },
+          {
+            label: 'Langkah 2 — Jumlahkan Menjadi 100 Lalu Kalikan',
+            exprHtml: '100 &times; 9 = <strong>900</strong>',
+            note: 'Selesai di kepala tanpa kertas coretan!'
+          }
+        ],
+        finalAnswer: '900'
+      },
+      {
+        title: 'Contoh 2 — Kombinasi ×125 dan ×25 Tanpa Kertas',
         problemHtml: '64 &times; 125 + 48 &times; 25',
         ordinaryTime: '~60 detik (perkalian bersusun)',
         olympiadTime: '~8 detik (bagi 8 & bagi 4)',
@@ -295,7 +315,7 @@ export const MATH_TRICK_MODULES = [
         finalAnswer: '9.200'
       },
       {
-        title: 'Contoh 2 — Cek Angka Satuan + Selisih Kuadrat',
+        title: 'Contoh 3 — Cek Angka Satuan + Selisih Kuadrat',
         problemHtml: '197 &times; 203 + 18 &times; 24',
         ordinaryTime: '~80 detik (hitung manual)',
         olympiadTime: '~10 detik (last digit & 200² − 3²)',
@@ -414,29 +434,34 @@ export const MATH_TRICK_MODULES = [
     timeSaved: 'Hemat ~45 dtk/soal',
     summary:
       'Balikkan persen dengan sifat komutatif (x% dari y = y% dari x), hitung diskon bertingkat dalam 1 rumus, dan cari harga label tanpa aljabar bertahap.',
-    relatedSubtopics: ['Numerik - Perbandingan Kuantitatif', 'Numerik - Soal Cerita'],
-    relatedQuestionIds: ['tiu-26', 'tiu-34'],
-    keywords: ['persen', 'diskon', 'untung', 'rugi', 'harga label', 'komutatif', 'aritmetika sosial'],
+    relatedSubtopics: ['Numerik - Berhitung', 'Numerik - Perbandingan Kuantitatif', 'Numerik - Soal Cerita'],
+    relatedQuestionIds: ['tiu-26', 'tiu-34', 'tiu-52', 'tiu-55'],
+    keywords: ['persen', 'x%', 'diskon', 'untung', 'rugi', 'harga label', 'komutatif', 'aritmetika sosial'],
     rules: [
       {
         title: '1. Sifat Komutatif Persen (Trik Rahasia Olimpiade!)',
         text: 'x% dari y SELALU sama dengan y% dari x! Sulit hitung 16% dari 25? Balik saja jadi 25% dari 16 = 1/4 × 16 = 4!'
       },
       {
-        title: '2. Rumus Kilat Diskon Bertingkat (a% + b%)',
+        title: '2. Persentase Balik: "A adalah x% dari B"',
+        text: 'Langsung tulis x = (A × 100) / B, lalu coret angka nol dan sederhanakan pecahannya! Jika A/B menyederhana jadi pecahan istimewa (mis. 3/8), langsung baca 37,5!'
+      },
+      {
+        title: '3. Rumus Kilat Diskon Bertingkat (a% + b%)',
         text: 'Diskon bertingkat a% lalu b% BUKAN (a + b)%, melainkan D_total = a + b − (a×b)/100. Contoh: diskon 20% + 10% = 30 − 2 = 28% (selalu lebih kecil dari diskon tunggal 30%).'
       },
       {
-        title: '3. Rumus 1 Baris Harga Label (Diskon & Tetap Untung)',
+        title: '4. Rumus 1 Baris Harga Label (Diskon & Tetap Untung)',
         text: 'Harga Label = Harga Beli × (100 + %Untung) / (100 − %Diskon). Cukup 1 pecahan lalu coret silang!'
       }
     ],
     cheatTables: [
       {
-        title: 'Formula Cepat Aritmetika Sosial',
+        title: 'Formula Cepat Persentase & Aritmetika Sosial',
         maskable: true,
         rows: [
           { exprHtml: 'x% &times; y', decimal: 'y% &times; x', percent: 'Komutatif Persen', note: '16%×25 = 25%×16 = 4' },
+          { exprHtml: 'A = x% dari B', decimal: `x = ${frac('A &times; 100', 'B')}`, percent: '580 dari 1450 → 40%', note: 'Coret nol lalu bagi langsung' },
           { exprHtml: 'Diskon a% + b%', decimal: 'a + b &minus; (ab / 100)%', percent: '20% + 10% = 28%', note: 'Selalu < a + b' },
           { exprHtml: 'Naik a%, Turun a%', decimal: 'Pasti TURUN (a&sup2;/100)%', percent: '+20% lalu −20% = −4%', note: 'Tidak kembali ke semula!' },
           { exprHtml: 'Harga Label (HL)', decimal: `HB &times; ${frac('100 + U', '100 &minus; D')}`, percent: 'Untung U% pasca diskon D%', note: '1 baris langsung selesai' }
@@ -445,7 +470,26 @@ export const MATH_TRICK_MODULES = [
     ],
     workedExamples: [
       {
-        title: 'Contoh 1 — Membalik Persen dengan Sifat Komutatif',
+        title: 'Contoh 1 — Mencari x% dengan Coret Nol (Pola TIU-52)',
+        problemHtml: '580 adalah <strong>x%</strong> dari 1.450. Tentukan nilai x!',
+        ordinaryTime: '~45 detik (bagi bersusun 580 ÷ 1450)',
+        olympiadTime: '~8 detik (coret nol lalu lihat 145 × 4 = 580)',
+        steps: [
+          {
+            label: 'Langkah 1 — Susun Pecahan x = (580 × 100) / 1.450',
+            exprHtml: `580 = ${frac('x', 100)} &times; 1.450 &rArr; x = ${frac(`580 &times; ${cancel(100, 10, 'a')}`, cancel('1.450', 145, 'a'))}`,
+            note: 'Coret 1 angka nol dari 100 dan 1.450 terlebih dahulu.'
+          },
+          {
+            label: 'Langkah 2 — Coret 580 ÷ 145 = 4',
+            exprHtml: `x = ${frac(`${cancel(580, 4, 'b')} &times; 10`, cancel(145, '', 'b'))} = 4 &times; 10 = <strong>40</strong>`,
+            note: 'Cek cepat kelipatan 145: 145 × 2 = 290, maka 145 × 4 = 580. Hasil eksak x = 40!'
+          }
+        ],
+        finalAnswer: '40'
+      },
+      {
+        title: 'Contoh 2 — Membalik Persen dengan Sifat Komutatif',
         problemHtml: '16% dari 25 + 32% dari 12,5',
         ordinaryTime: '~50 detik (hitung perseratus manual)',
         olympiadTime: '~6 detik (balikkan persen → pecahan istimewa)',
@@ -464,7 +508,7 @@ export const MATH_TRICK_MODULES = [
         finalAnswer: '8'
       },
       {
-        title: 'Contoh 2 — Harga Label Agar Untung 20% Setelah Diskon 20% (Pola TIU-34)',
+        title: 'Contoh 3 — Harga Label Agar Untung 20% Setelah Diskon 20% (Pola TIU-34)',
         problemHtml: 'HB = Rp360.000, Diskon = 20%, Target Untung = 20%. Cari Harga Label!',
         ordinaryTime: '~65 detik (cari HJ lalu bagi 0,8)',
         olympiadTime: '~10 detik (1 baris perbandingan)',
@@ -493,43 +537,67 @@ export const MATH_TRICK_MODULES = [
     category: 'TIU Numerik',
     badge: 'Rumus 1 Baris',
     badgeVariant: 'neutral',
-    title: 'Perbandingan & Kerja Bersama (Metode O-W-T)',
-    estMinutes: 5,
+    title: 'Perbandingan Rasio Bertingkat & Kerja Bersama',
+    estMinutes: 6,
     timeSaved: 'Hemat ~50 dtk/soal',
     summary:
-      'Selesaikan soal proyek terhenti, perbandingan majemuk (mesin-hari-produk), dan kerja bersama dalam 1 baris tanpa tertukar senilai vs berbalik nilai.',
-    relatedSubtopics: ['Numerik - Soal Cerita'],
-    relatedQuestionIds: ['tiu-31', 'tiu-32'],
-    keywords: ['perbandingan', 'senilai', 'berbalik nilai', 'proyek', 'pekerja', 'kerja bersama', 'owt'],
+      'Setarakan perbandingan 3–4 variabel (p:q dan r:q) dengan menyamakan variabel penghubung, serta tuntaskan soal proyek terhenti & kerja bersama dalam 1 baris.',
+    relatedSubtopics: ['Numerik - Perbandingan Kuantitatif', 'Numerik - Soal Cerita'],
+    relatedQuestionIds: ['tiu-31', 'tiu-32', 'tiu-41', 'tiu-42', 'tiu-43', 'tiu-44', 'tiu-45'],
+    keywords: ['perbandingan', 'rasio', 'bertingkat', 'setara', 'senilai', 'berbalik nilai', 'proyek', 'pekerja', 'kerja bersama', 'owt'],
     rules: [
       {
-        title: '1. Metode O-W-T (Objek / [Waktu × Tenaga])',
+        title: '1. Rasio Bertingkat: Samakan Variabel Penghubung (KPK)',
+        text: 'Bertemu p : q = 3 : 4 dan r : q = 7 : 8? Lingkari huruf kembar (q), lalu setarakan angkanya (4 → 8 dengan ×2), sehingga p : q = 6 : 8 dan r : q = 7 : 8. Hati-hati urutan akhir: r : p = 7 : 6!'
+      },
+      {
+        title: '2. Metode O-W-T (Objek / [Waktu × Tenaga])',
         text: 'Taruh HASIL/OBJEK (baju, tembok, proyek) di atas, dan taruh WAKTU × TENAGA (hari × mesin/pekerja) di bawah: O₁ / (W₁ × T₁) = O₂ / (W₂ × T₂). Otomatis benar untuk senilai & berbalik nilai!'
       },
       {
-        title: '2. Rumus Kilat Proyek Terhenti (Langganan CAT BKN)',
+        title: '3. Rumus Kilat Proyek Terhenti (Langganan CAT BKN)',
         text: 'Tambahan Pekerja = (Pekerja Awal × Lama Berhenti) / Sisa Hari Efektif. Ingat: Sisa Hari Efektif = Target Awal − Sudah Bekerja − Lama Berhenti.'
       },
       {
-        title: '3. Kerja Bersama 2 Orang: Kali bagi Jumlah',
-        text: 'Jika A selesai dalam a hari dan B selesai dalam b hari, bekerja bersama selesai dalam t = (a × b) / (a + b). Untuk 3 orang, pakai trik KPK (misalkan total proyek = KPK waktu mereka)!'
+        title: '4. Kerja Bersama 2 Orang & Rantai Perkalian Rasio',
+        text: 'Kerja bersama: t = (a × b) / (a + b). Untuk rasio 4 variabel berantai (A:B, B:C, C:D → A:D), langsung kalikan pecahannya lalu coret silang: (A/B) × (B/C) × (C/D)!'
       }
     ],
     cheatTables: [
       {
-        title: 'Rumus Cepat Perbandingan & Pekerjaan',
+        title: 'Rumus Cepat Perbandingan Rasio & Pekerjaan',
         maskable: true,
         rows: [
+          { exprHtml: 'p:q &amp; r:q', decimal: 'Samakan q ke KPK', percent: '3:4 &amp; 7:8 → 6:8 &amp; 7:8', note: 'Cek urutan yang ditanya (r:p = 7:6)' },
+          { exprHtml: 'A:B, B:C, C:D', decimal: `${frac('A', 'B')} &times; ${frac('B', 'C')} &times; ${frac('C', 'D')}`, percent: 'Rantai Coret Silang', note: 'Langsung dapat A : D' },
           { exprHtml: 'Perbandingan Majemuk', decimal: `${frac('O₁', 'W₁ &times; T₁')} = ${frac('O₂', 'W₂ &times; T₂')}`, percent: 'Metode O-W-T', note: 'Objek di atas, Waktu×Tenaga di bawah' },
           { exprHtml: 'Proyek Terhenti', decimal: frac('P &times; H_henti', 'H_sisa efektif'), percent: 'Tambahan pekerja', note: 'H_sisa = Target − Kerja − Henti' },
-          { exprHtml: 'Kerja Bersama (2 Org)', decimal: frac('a &times; b', 'a + b'), percent: 'Kali per Jumlah', note: 'Contoh 12 & 20 → 240/32 = 7,5' },
-          { exprHtml: 'Kerja Bersama (3 Org)', decimal: 'Total = KPK(a, b, c)', percent: 'Trik Unit Kerja', note: 'Hindari penjumlahan pecahan 1/a' }
+          { exprHtml: 'Kerja Bersama (2 Org)', decimal: frac('a &times; b', 'a + b'), percent: 'Kali per Jumlah', note: 'Contoh 12 & 20 → 240/32 = 7,5' }
         ]
       }
     ],
     workedExamples: [
       {
-        title: 'Contoh 1 — Proyek Terhenti (Pola TIU-31)',
+        title: 'Contoh 1 — Menyetarakan Perbandingan 3 Variabel (Pola TIU-41)',
+        problemHtml: 'Diketahui p : q = 3 : 4 dan r : q = 7 : 8. Tentukan perbandingan r : p!',
+        ordinaryTime: '~45 detik (substitusi pecahan p = 3q/4)',
+        olympiadTime: '~8 detik (setarakan q menjadi 8)',
+        steps: [
+          {
+            label: 'Langkah 1 — Identifikasi Variabel Penghubung (q) Belum Setara',
+            exprHtml: 'p : <strong>q</strong> = 3 : <strong>4</strong> &nbsp;|&nbsp; r : <strong>q</strong> = 7 : <strong>8</strong>',
+            note: 'Nilai q masih berbeda (4 dan 8). Karena 8 adalah kelipatan 4, cukup kalikan rasio pertama dengan 2!'
+          },
+          {
+            label: 'Langkah 2 — Setarakan q = 8 & Baca Urutan r : p',
+            exprHtml: 'p : q = (3 : 4) &times; 2 = <strong>6 : 8</strong> &nbsp;|&nbsp; r : q = <strong>7 : 8</strong> &rArr; r : p = <strong>7 : 6</strong>',
+            note: 'Teliti membaca soal: yang ditanya adalah r : p (yaitu 7 : 6), bukan r : q (7 : 8) dan bukan p : r (6 : 7)!'
+          }
+        ],
+        finalAnswer: '7 : 6'
+      },
+      {
+        title: 'Contoh 2 — Proyek Terhenti (Pola TIU-31)',
         problemHtml: 'Target 40 hari oleh 21 pekerja. Setelah 12 hari, berhenti 7 hari. Berapa pekerja tambahan?',
         ordinaryTime: '~85 detik (hitung total hari-orang)',
         olympiadTime: '~10 detik (1 pecahan langsung coret)',
@@ -548,7 +616,7 @@ export const MATH_TRICK_MODULES = [
         finalAnswer: '7 orang'
       },
       {
-        title: 'Contoh 2 — Kerja Bersama 2 Tim',
+        title: 'Contoh 3 — Kerja Bersama 2 Tim',
         problemHtml: 'Tim A merampungkan arsip dalam 12 jam, Tim B dalam 20 jam. Berapa jam jika bersama?',
         ordinaryTime: '~50 detik (samakan penyebut 1/12 + 1/20)',
         olympiadTime: '~8 detik (kali per jumlah)',
@@ -734,6 +802,96 @@ export const MATH_TRICK_MODULES = [
           }
         ],
         finalAnswer: '3 : 2'
+      }
+    ]
+  },
+
+  // =========================================================================
+  // 9. DERET POLA HURUF & TRIK PATOKAN EJOTY (IMG_0340)
+  // =========================================================================
+  {
+    id: 'deret-huruf-ejoty',
+    category: 'TIU Numerik',
+    badge: 'Wajib Hafal',
+    badgeVariant: 'primary',
+    title: 'Deret Pola Huruf & Trik Patokan EJOTY',
+    estMinutes: 5,
+    timeSaved: 'Hemat ~40 dtk/soal',
+    summary:
+      'Ubah deret huruf dan deret campuran angka-huruf (seperti 2G, 4J, 6M atau D, Q, G, O, J, M) menjadi angka seketika dengan 5 huruf jangkar EJOTY tanpa menghitung A-B-C dari awal.',
+    relatedSubtopics: ['Numerik - Deret Huruf & Campuran'],
+    relatedQuestionIds: ['tiu-46', 'tiu-47', 'tiu-48', 'tiu-49', 'tiu-50'],
+    keywords: ['huruf', 'alfabet', 'ejoty', 'pola huruf', 'campuran', '2g', '4j', '6m', 'cermin', 'deret'],
+    rules: [
+      {
+        title: '1. Hafal 5 Huruf Jangkar Kelipatan 5: E-J-O-T-Y',
+        text: 'Cukup hafal 5 patokan ini + A = 1: E = 5, J = 10, O = 15, T = 20, Y = 25 (dan Z = 26). Untuk mencari posisi huruf apa pun, cukup geser 1–2 langkah dari jangkar terdekat (mis. M = O − 2 = 13, G = E + 2 = 7)!'
+      },
+      {
+        title: '2. Deret Campuran Angka-Huruf: Pisahkan Kedua Jalurnya',
+        text: 'Bertemu 2G, 4J, 6M, …? Baca jalurnya terpisah: angka (2, 4, 6 → +2 → 8) dan huruf (G=7, J=10, M=13 → +3 → 16 = P). Gabungkan kembali jadi 8P!'
+      },
+      {
+        title: '3. Huruf Naik-Turun? Langsung Cek Larik Ganjil & Genap',
+        text: 'Jika huruf terlihat melompat maju-mundur (D, Q, G, O, J, M, …), hampir pasti terdiri dari 2 larik selang-seling. Pisahkan suku 1-3-5 dan suku 2-4-6!'
+      },
+      {
+        title: '4. Bonus Olimpiade: Pasangan Cermin Alfabet (Jumlah = 27)',
+        text: 'Pasangan huruf berlawanan dari ujung A dan Z selalu berjumlah 27: A(1)+Z(26)=27, C(3)+X(24)=27, O(15)+L(12)=27. Sangat cepat untuk deret pasangan seperti AZ, CX, FU, JQ, OL!'
+      }
+    ],
+    cheatTables: [
+      {
+        title: 'Patokan Jangkar Alfabet EJOTY (Wajib Refleks!)',
+        maskable: true,
+        rows: [
+          { exprHtml: 'A / B / C / D', decimal: '1 / 2 / 3 / 4', percent: 'Awal alfabet', note: 'A = 1, D = 4' },
+          { exprHtml: '<strong>E</strong> (Jangkar 5)', decimal: '<strong>5</strong>', percent: 'F=6 • G=7 • H=8 • I=9', note: 'G = E + 2 = 7' },
+          { exprHtml: '<strong>J</strong> (Jangkar 10)', decimal: '<strong>10</strong>', percent: 'K=11 • L=12 • M=13 • N=14', note: 'M = 13 (tengah alfabet!)' },
+          { exprHtml: '<strong>O</strong> (Jangkar 15)', decimal: '<strong>15</strong>', percent: 'P=16 • Q=17 • R=18 • S=19', note: 'P = O + 1 = 16' },
+          { exprHtml: '<strong>T</strong> (Jangkar 20)', decimal: '<strong>20</strong>', percent: 'U=21 • V=22 • W=23 • X=24', note: 'W = T + 3 = 23' },
+          { exprHtml: '<strong>Y</strong> (Jangkar 25) &amp; Z', decimal: '<strong>25</strong> &amp; 26', percent: 'Pasangan cermin: jumlah = 27', note: 'Mis. O(15) ↔ L(12)' }
+        ]
+      }
+    ],
+    workedExamples: [
+      {
+        title: 'Contoh 1 — Deret Campuran Angka-Huruf (Pola TIU-46)',
+        problemHtml: '2G, &nbsp; 4J, &nbsp; 6M, &nbsp; <strong>…</strong>',
+        ordinaryTime: '~35 detik (hitung jari A-B-C berulang)',
+        olympiadTime: '~6 detik (konversi EJOTY langsung)',
+        steps: [
+          {
+            label: 'Langkah 1 — Pisahkan Jalur Angka & Konversi Huruf via EJOTY',
+            exprHtml: 'Angka: 2 &rarr; 4 &rarr; 6 (+2) &nbsp;|&nbsp; Huruf: G(7) &rarr; J(10) &rarr; M(13) (+3)',
+            note: 'G = E+2 = 7; J = 10; M = O−2 = 13. Polanya langsung terbaca jelas: angka +2, huruf +3.'
+          },
+          {
+            label: 'Langkah 2 — Hitung Suku Berikutnya & Ubah Balik ke Huruf',
+            exprHtml: 'Angka: 6 + 2 = <strong>8</strong> &nbsp;|&nbsp; Huruf: 13 + 3 = 16 = O+1 = <strong>P</strong> &rArr; <strong>8P</strong>',
+            note: 'Dari jangkar O = 15, huruf ke-16 pasti P. Gabungkan menjadi 8P!'
+          }
+        ],
+        finalAnswer: '8P'
+      },
+      {
+        title: 'Contoh 2 — Deret Huruf Larik Ganda (Pola TIU-47)',
+        problemHtml: 'D, &nbsp; Q, &nbsp; G, &nbsp; O, &nbsp; J, &nbsp; M, &nbsp; <strong>…, &nbsp; …</strong>',
+        ordinaryTime: '~50 detik (bingung karena huruf naik-turun)',
+        olympiadTime: '~10 detik (pisahkan larik ganjil & genap)',
+        steps: [
+          {
+            label: 'Langkah 1 — Larik Ganjil (Suku 1, 3, 5, 7)',
+            exprHtml: 'D(4) &rarr; G(7) &rarr; J(10) &rarr; 10 + 3 = <strong>13 (M)</strong>',
+            note: 'Larik ganjil selalu bertambah +3: 4, 7, 10, 13 → huruf M.'
+          },
+          {
+            label: 'Langkah 2 — Larik Genap (Suku 2, 4, 6, 8)',
+            exprHtml: 'Q(17) &rarr; O(15) &rarr; M(13) &rarr; 13 &minus; 2 = <strong>11 (K)</strong>',
+            note: 'Larik genap selalu berkurang −2: 17, 15, 13, 11 → setelah J(10) adalah huruf K.'
+          }
+        ],
+        finalAnswer: 'M, K'
       }
     ]
   }

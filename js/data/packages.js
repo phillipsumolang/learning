@@ -84,7 +84,7 @@ export const EXAM_PACKAGES = [
     badge: 'Tryout Dinamis 110 Soal',
     badgeVariant: 'primary',
     description:
-      'Mengambil kombinasi acak proporsional 30 TWK, 35 TIU, dan 45 TKP dari seluruh kisi-kisi bank 125 soal untuk melatih manajemen waktu berulang kali.',
+      'Mengambil kombinasi acak proporsional 30 TWK, 35 TIU, dan 45 TKP dari seluruh kisi-kisi bank 140 soal untuk melatih manajemen waktu berulang kali.',
     durationMinutes: 100,
     counts: { TWK: 30, TIU: 35, TKP: 45 },
     isFullSkd: true,
@@ -123,7 +123,7 @@ export const EXAM_PACKAGES = [
     badge: 'Subtes TIU • 35 Soal',
     badgeVariant: 'neutral',
     description:
-      'Fokus melatih kecepatan Analogi, Silogisme, Penalaran Analitis, Deret Angka, Perbandingan Kuantitatif, Soal Cerita, dan Figural SVG.',
+      'Fokus melatih kecepatan Analogi, Silogisme, Penalaran Analitis, Deret Angka & Huruf, Rasio Bertingkat, Distributif/Persen, Soal Cerita, dan Figural SVG.',
     durationMinutes: 35,
     counts: { TWK: 0, TIU: 35, TKP: 0 },
     isFullSkd: false,

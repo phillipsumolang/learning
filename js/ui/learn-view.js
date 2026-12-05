@@ -11,6 +11,14 @@ function escapeHtml(value) {
 
 function getDefaultDrillModeForModule(moduleId) {
   if (moduleId === 'pecahan-istimewa') return 'cancellation';
+  if (
+    moduleId === 'deret-huruf-ejoty' ||
+    moduleId === 'perbandingan-kerja' ||
+    moduleId === 'hitung-cepat-satuan' ||
+    moduleId === 'persentase-aritmetika-sosial'
+  ) {
+    return 'patterns';
+  }
   return 'mixed';
 }
 

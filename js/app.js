@@ -408,7 +408,7 @@ function startRetryImperfect(attempt, imperfectIds) {
 
 function startUnseenPractice(unseenIds) {
   if (!unseenIds || unseenIds.length === 0) {
-    showToast('Seluruh 125 soal di bank soal telah pernah Anda kerjakan!');
+    showToast(`Seluruh ${ALL_QUESTIONS.length} soal di bank soal telah pernah Anda kerjakan!`);
     return;
   }
   const batch = unseenIds.slice(0, 30);
@@ -702,11 +702,14 @@ function renderHomeView() {
 
   // B6: Kartu metrik ke-1 dipersonalisasi bila pengguna sudah punya riwayat simulasi
   const latestScored = analytics.latestScoredAttempt;
+  const twkBankCount = ALL_QUESTIONS.filter((q) => q.category === 'TWK').length;
+  const tiuBankCount = ALL_QUESTIONS.filter((q) => q.category === 'TIU').length;
+  const tkpBankCount = ALL_QUESTIONS.filter((q) => q.category === 'TKP').length;
   let firstCardHtml = `
     <div class="metric-card">
       <span class="metric-card__label">Bank Soal Tersedia</span>
       <span class="metric-card__value">${ALL_QUESTIONS.length} Soal</span>
-      <span class="metric-card__hint">35 TWK • 40 TIU • 50 TKP + Pembahasan</span>
+      <span class="metric-card__hint">${twkBankCount} TWK • ${tiuBankCount} TIU • ${tkpBankCount} TKP + Pembahasan</span>
     </div>
   `;
   if (latestScored) {

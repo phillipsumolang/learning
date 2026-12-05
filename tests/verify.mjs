@@ -35,14 +35,14 @@ function createMockStorage() {
   };
 }
 
-test('Bank Soal: jumlah soal memenuhi 35 TWK, 40 TIU, dan 50 TKP (total 125 soal unik)', () => {
+test('Bank Soal: jumlah soal memenuhi 35 TWK, 55 TIU, dan 50 TKP (total 140 soal unik)', () => {
   assert.equal(QUESTIONS_TWK.length, 35, 'TWK harus 35 soal');
-  assert.equal(QUESTIONS_TIU.length, 40, 'TIU harus 40 soal');
+  assert.equal(QUESTIONS_TIU.length, 55, 'TIU harus 55 soal');
   assert.equal(QUESTIONS_TKP.length, 50, 'TKP harus 50 soal');
-  assert.equal(ALL_QUESTIONS.length, 125, 'Total bank soal harus 125 soal');
+  assert.equal(ALL_QUESTIONS.length, 140, 'Total bank soal harus 140 soal');
 
   const ids = new Set(ALL_QUESTIONS.map((q) => q.id));
-  assert.equal(ids.size, 125, 'Seluruh ID soal wajib unik tanpa duplikasi');
+  assert.equal(ids.size, 140, 'Seluruh ID soal wajib unik tanpa duplikasi');
 });
 
 test('Bank Soal: validasi struktur opsi A-E, kunci jawaban TWK/TIU, SVG Figural, dan bobot 1-5 TKP', () => {
@@ -346,9 +346,9 @@ test('Prioritas A: margin ambang batas, rekomendasi topik lemah, & katalog sub-m
   assert.ok(recos[0].pct <= recos[1].pct && recos[1].pct <= recos[2].pct);
 
   const allSubs = listAllSubtopics();
-  assert.equal(allSubs.length, 19);
+  assert.equal(allSubs.length, 20);
   const catalog = buildFullSubtopicCatalog(allSubs, []);
-  assert.equal(catalog.length, 19);
+  assert.equal(catalog.length, 20);
   assert.ok(catalog.every((c) => c.status === 'untested'));
 });
 
@@ -416,10 +416,10 @@ test('Prioritas B & C: statistik per paket, target & countdown, streak heatmap, 
 
   const coverage = computeBankCoverage(ALL_QUESTIONS, [timedAttempt]);
   assert.equal(coverage.seenCount, 30);
-  assert.equal(coverage.unseenCount, 95);
+  assert.equal(coverage.unseenCount, 110);
 });
 
-test('Materi & Trik Cepat Olimpiade: validasi 8 modul TIU Numerik, Pecahan Istimewa (IMG_0336/0337), & cross-link soal', async () => {
+test('Materi & Trik Cepat Olimpiade: validasi 9 modul TIU Numerik, Pecahan Istimewa, Rasio Bertingkat, EJOTY, Distributif & x%', async () => {
   const {
     MATH_TRICK_MODULES,
     getTrickModuleById,
@@ -427,9 +427,9 @@ test('Materi & Trik Cepat Olimpiade: validasi 8 modul TIU Numerik, Pecahan Istim
     getRecommendedTrickForQuestion
   } = await import('../js/data/math-tricks.js');
 
-  assert.equal(MATH_TRICK_MODULES.length, 8, 'Harus terdapat 8 modul trik cepat TIU Numerik');
+  assert.equal(MATH_TRICK_MODULES.length, 9, 'Harus terdapat 9 modul trik cepat TIU Numerik');
   const ids = new Set(MATH_TRICK_MODULES.map((m) => m.id));
-  assert.equal(ids.size, 8, 'Seluruh ID modul wajib unik');
+  assert.equal(ids.size, 9, 'Seluruh ID modul wajib unik');
 
   const tiuSubtopics = new Set(QUESTIONS_TIU.map((q) => q.subtopic));
   for (const mod of MATH_TRICK_MODULES) {
@@ -449,12 +449,23 @@ test('Materi & Trik Cepat Olimpiade: validasi 8 modul TIU Numerik, Pecahan Istim
   }
   assert.equal(fracMod.workedExamples[0].finalAnswer, '1,8');
 
-  // Cross-link soal TIU Numerik ke modul yang tepat
-  const tiu17 = QUESTIONS_TIU.find((q) => q.id === 'tiu-17');
-  assert.equal(getRecommendedTrickForQuestion(tiu17)?.id, 'pecahan-istimewa');
-  const tiu18 = QUESTIONS_TIU.find((q) => q.id === 'tiu-18');
-  assert.equal(getRecommendedTrickForQuestion(tiu18)?.id, 'identitas-aljabar');
+  // Verifikasi materi baru: Rasio Bertingkat (IMG_0339), EJOTY (IMG_0340), Distributif & x% (IMG_0341)
+  assert.equal(getTrickModuleById('perbandingan-kerja').workedExamples[0].finalAnswer, '7 : 6');
+  assert.equal(getTrickModuleById('deret-huruf-ejoty').workedExamples[0].finalAnswer, '8P');
+  assert.equal(getTrickModuleById('deret-huruf-ejoty').workedExamples[1].finalAnswer, 'M, K');
+  assert.equal(getTrickModuleById('hitung-cepat-satuan').workedExamples[0].finalAnswer, '900');
+  assert.equal(getTrickModuleById('persentase-aritmetika-sosial').workedExamples[0].finalAnswer, '40');
+
+  // Cross-link soal TIU Numerik lama & 15 soal baru ke modul yang tepat
+  const byId = (id) => QUESTIONS_TIU.find((q) => q.id === id);
+  assert.equal(getRecommendedTrickForQuestion(byId('tiu-17'))?.id, 'pecahan-istimewa');
+  assert.equal(getRecommendedTrickForQuestion(byId('tiu-18'))?.id, 'identitas-aljabar');
+  assert.equal(getRecommendedTrickForQuestion(byId('tiu-41'))?.id, 'perbandingan-kerja');
+  assert.equal(getRecommendedTrickForQuestion(byId('tiu-46'))?.id, 'deret-huruf-ejoty');
+  assert.equal(getRecommendedTrickForQuestion(byId('tiu-51'))?.id, 'hitung-cepat-satuan');
+  assert.equal(getRecommendedTrickForQuestion(byId('tiu-52'))?.id, 'persentase-aritmetika-sosial');
   assert.ok(getTrickModulesForSubtopic('Numerik - Berhitung').length >= 3);
+  assert.equal(getTrickModulesForSubtopic('Numerik - Deret Huruf & Campuran').length, 1);
 });
 
 test('Mini-Drill Hitung Cepat & Penyimpanan Progress Belajar (termasuk Export/Import)', async () => {

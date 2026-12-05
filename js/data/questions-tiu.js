@@ -1,6 +1,6 @@
 /**
  * Bank Soal Tes Intelegensia Umum (TIU) SKD CPNS — Standar CAT BKN
- * Total: 40 Soal (8 Subtopik × 5 Soal)
+ * Total: 55 Soal (9 Subtopik: Verbal, Numerik Berhitung/Rasio/Deret Angka & Huruf/Soal Cerita, & Figural SVG)
  */
 
 export const QUESTIONS_TIU = [
@@ -774,5 +774,257 @@ export const QUESTIONS_TIU = [
     ],
     answer: 'A',
     explanation: 'Langkah analisis analogi figural:\n1. Pada pasangan kiri, tiang berbendera segitiga hitam yang mengarah ke Atas dengan bendera di sisi Kanan-Atas diputar 90° searah jarum jam sehingga mengarah ke Kanan dengan bendera menghadap ke Bawah, disertai penambahan 1 garis silang pendek pada batang (dari 1 garis menjadi 2 garis).\n2. Terapkan aturan yang sama (rotasi 90° searah jarum jam + tambah 1 garis silang) pada gambar ketiga:\n   - Tiang mengarah ke Bawah (arah jam 6) dengan bendera persegi hitam di sisi Kiri diputar 90° searah jarum jam menjadi mengarah ke Kiri (arah jam 9) dengan bendera persegi hitam menghadap ke Atas (di atas batang bagian ujung kiri).\n   - Jumlah garis silang pendek pada batang bertambah 1, dari 2 garis menjadi 3 garis.\nGambar yang sesuai secara presisi adalah Pola A (Opsi A).'
+  },
+
+  // =========================================================================
+  // 9. NUMERIK - PERBANDINGAN RASIO BERTINGKAT (tiu-41 s.d. tiu-45)
+  // =========================================================================
+  {
+    id: 'tiu-41',
+    category: 'TIU',
+    subtopic: 'Numerik - Perbandingan Kuantitatif',
+    question: 'Perbandingan nilai p dan q adalah 3 : 4, sedangkan perbandingan nilai r dan q adalah 7 : 8. Maka perbandingan nilai r dan p adalah ...',
+    svg: null,
+    options: [
+      { key: 'A', text: '7 : 8', svg: null },
+      { key: 'B', text: '7 : 6', svg: null },
+      { key: 'C', text: '6 : 7', svg: null },
+      { key: 'D', text: '3 : 7', svg: null },
+      { key: 'E', text: '8 : 7', svg: null }
+    ],
+    answer: 'B',
+    explanation: 'Langkah cepat menyamakan variabel penghubung (q):\n1. Diketahui p : q = 3 : 4 dan r : q = 7 : 8. Variabel penghubung q belum setara (4 dan 8).\n2. Samakan q menjadi 8 dengan mengalikan perbandingan pertama dengan 2: p : q = (3 × 2) : (4 × 2) = 6 : 8.\n3. Kini q sudah setara (sama-sama 8): p = 6, q = 8, dan r = 7.\n4. Hati-hati urutan yang ditanya: r : p = 7 : 6 (Opsi B).'
+  },
+  {
+    id: 'tiu-42',
+    category: 'TIU',
+    subtopic: 'Numerik - Perbandingan Kuantitatif',
+    question: 'Diketahui perbandingan bilangan a : b = 2 : 3 dan b : c = 4 : 5. Apabila jumlah ketiganya a + b + c = 105, maka nilai dari c − a adalah ...',
+    svg: null,
+    options: [
+      { key: 'A', text: '15', svg: null },
+      { key: 'B', text: '18', svg: null },
+      { key: 'C', text: '24', svg: null },
+      { key: 'D', text: '21', svg: null },
+      { key: 'E', text: '27', svg: null }
+    ],
+    answer: 'D',
+    explanation: 'Langkah cepat KPK variabel penghubung (b):\n1. Samakan nilai rasio b pada kedua perbandingan ke KPK(3, 4) = 12:\n   - a : b = 2 : 3 → dikali 4 menjadi 8 : 12.\n   - b : c = 4 : 5 → dikali 3 menjadi 12 : 15.\n2. Gabungkan rasio: a : b : c = 8 : 12 : 15 (total bagian = 8 + 12 + 15 = 35).\n3. Nilai 1 bagian = 105 / 35 = 3.\n4. Selisih c − a = (15 − 8) × 3 = 7 × 3 = 21 (Opsi D).'
+  },
+  {
+    id: 'tiu-43',
+    category: 'TIU',
+    subtopic: 'Numerik - Perbandingan Kuantitatif',
+    question: 'Perbandingan tabungan Ani dan Budi adalah 5 : 6, sedangkan perbandingan tabungan Ani dan Citra adalah 2 : 3. Jika selisih tabungan Citra dan Budi adalah Rp180.000,00, berapakah jumlah tabungan Ani?',
+    svg: null,
+    options: [
+      { key: 'A', text: 'Rp600.000,00', svg: null },
+      { key: 'B', text: 'Rp540.000,00', svg: null },
+      { key: 'C', text: 'Rp480.000,00', svg: null },
+      { key: 'D', text: 'Rp720.000,00', svg: null },
+      { key: 'E', text: 'Rp900.000,00', svg: null }
+    ],
+    answer: 'A',
+    explanation: 'Langkah menyamakan variabel penghubung (Ani):\n1. Samakan rasio Ani ke KPK(5, 2) = 10:\n   - Ani : Budi = 5 : 6 → dikali 2 menjadi 10 : 12.\n   - Ani : Citra = 2 : 3 → dikali 5 menjadi 10 : 15.\n2. Diperoleh Ani : Budi : Citra = 10 : 12 : 15.\n3. Selisih rasio Citra − Budi = 15 − 12 = 3 bagian = Rp180.000,00 → 1 bagian = Rp60.000,00.\n4. Tabungan Ani = 10 × Rp60.000,00 = Rp600.000,00 (Opsi A).'
+  },
+  {
+    id: 'tiu-44',
+    category: 'TIU',
+    subtopic: 'Numerik - Perbandingan Kuantitatif',
+    question: 'Diketahui perbandingan berat tiga paket logistik memenuhi P : Q = 5 : 4 dan Q : R = 6 : 5.\nApabila ditentukan kuantitas:\nX = Nilai perbandingan P / R\nY = 1,5\nManakah hubungan yang benar antara kuantitas X dan Y?',
+    svg: null,
+    options: [
+      { key: 'A', text: 'X > Y', svg: null },
+      { key: 'B', text: 'X < Y', svg: null },
+      { key: 'C', text: 'X = Y', svg: null },
+      { key: 'D', text: '2X = Y', svg: null },
+      { key: 'E', text: 'Hubungan antara X dan Y tidak dapat ditentukan', svg: null }
+    ],
+    answer: 'C',
+    explanation: 'Langkah cepat rantai perkalian rasio:\n1. Karena Q muncul sebagai penyebut dan pembilang berantai, kalikan langsung: P / R = (P / Q) × (Q / R) = (5 / 4) × (6 / 5).\n2. Coret faktor 5 pada pembilang dan penyebut → sisa 6 / 4 = 3 / 2 = 1,5.\n3. Diperoleh X = 1,5 dan Y = 1,5, sehingga X = Y (Opsi C).'
+  },
+  {
+    id: 'tiu-45',
+    category: 'TIU',
+    subtopic: 'Numerik - Perbandingan Kuantitatif',
+    question: 'Diketahui perbandingan empat bilangan positif memenuhi A : B = 2 : 3, B : C = 9 : 10, dan C : D = 5 : 4. Perbandingan paling sederhana dari A : D adalah ...',
+    svg: null,
+    options: [
+      { key: 'A', text: '1 : 2', svg: null },
+      { key: 'B', text: '2 : 3', svg: null },
+      { key: 'C', text: '4 : 5', svg: null },
+      { key: 'D', text: '3 : 5', svg: null },
+      { key: 'E', text: '3 : 4', svg: null }
+    ],
+    answer: 'E',
+    explanation: 'Langkah kilat rantai coret silang 4 variabel:\n1. Tulis A/D = (A/B) × (B/C) × (C/D) = (2/3) × (9/10) × (5/4).\n2. Lakukan coret silang sebelum mengalikan: 9 ÷ 3 = 3; lalu 2 × 5 = 10 saling habis dengan penyebut 10.\n3. Tersisa 3 / 4, sehingga perbandingan paling sederhana A : D = 3 : 4 (Opsi E).'
+  },
+
+  // =========================================================================
+  // 10. NUMERIK - DERET HURUF & CAMPURAN (tiu-46 s.d. tiu-50)
+  // =========================================================================
+  {
+    id: 'tiu-46',
+    category: 'TIU',
+    subtopic: 'Numerik - Deret Huruf & Campuran',
+    question: 'Tentukan suku berikutnya yang tepat untuk melanjutkan pola deret campuran angka dan huruf berikut:\n2G, 4J, 6M, ...',
+    svg: null,
+    options: [
+      { key: 'A', text: '8O', svg: null },
+      { key: 'B', text: '8P', svg: null },
+      { key: 'C', text: '8Q', svg: null },
+      { key: 'D', text: '10P', svg: null },
+      { key: 'E', text: '7P', svg: null }
+    ],
+    answer: 'B',
+    explanation: 'Langkah cepat menggunakan patokan posisi alfabet EJOTY (E=5, J=10, O=15, T=20, Y=25):\n1. Pisahkan deret angka: 2, 4, 6 → pola +2, sehingga angka berikutnya = 8.\n2. Konversikan deret huruf ke nomor urut alfabet: G(7), J(10), M(13) → pola +3.\n3. Suku huruf berikutnya bernomor 13 + 3 = 16. Karena O = 15, maka huruf ke-16 adalah P.\n4. Gabungkan keduanya menjadi 8P (Opsi B).'
+  },
+  {
+    id: 'tiu-47',
+    category: 'TIU',
+    subtopic: 'Numerik - Deret Huruf & Campuran',
+    question: 'Tentukan dua huruf berikutnya yang tepat dari deret huruf berikut:\nD, Q, G, O, J, M, ..., ...',
+    svg: null,
+    options: [
+      { key: 'A', text: 'M, K', svg: null },
+      { key: 'B', text: 'N, K', svg: null },
+      { key: 'C', text: 'M, L', svg: null },
+      { key: 'D', text: 'L, K', svg: null },
+      { key: 'E', text: 'M, J', svg: null }
+    ],
+    answer: 'A',
+    explanation: 'Langkah analisis deret huruf larik ganda dengan konversi EJOTY (E=5, J=10, O=15, T=20):\n- Larik ganjil (suku 1, 3, 5, 7): D(4), G(7), J(10) memiliki pola +3 → suku ke-7 bernomor 10 + 3 = 13, yaitu huruf M.\n- Larik genap (suku 2, 4, 6, 8): Q(17), O(15), M(13) memiliki pola −2 → suku ke-8 bernomor 13 − 2 = 11, yaitu huruf K (setelah J=10).\nJadi dua huruf berikutnya adalah M, K (Opsi A).'
+  },
+  {
+    id: 'tiu-48',
+    category: 'TIU',
+    subtopic: 'Numerik - Deret Huruf & Campuran',
+    question: 'Tentukan huruf yang tepat untuk melanjutkan deret alfabet bertingkat berikut:\nB, C, E, H, L, Q, ...',
+    svg: null,
+    options: [
+      { key: 'A', text: 'U', svg: null },
+      { key: 'B', text: 'V', svg: null },
+      { key: 'C', text: 'X', svg: null },
+      { key: 'D', text: 'W', svg: null },
+      { key: 'E', text: 'Y', svg: null }
+    ],
+    answer: 'D',
+    explanation: 'Langkah konversi alfabet ke angka menggunakan patokan EJOTY:\n- Urutan angka: B(2), C(3), E(5), H(8), L(12), Q(17).\n- Selisih antar suku: +1, +2, +3, +4, +5.\n- Selisih berikutnya adalah +6, sehingga posisi huruf berikutnya = 17 + 6 = 23.\n- Dari patokan T = 20 (U=21, V=22, W=23), huruf ke-23 adalah W (Opsi D).'
+  },
+  {
+    id: 'tiu-49',
+    category: 'TIU',
+    subtopic: 'Numerik - Deret Huruf & Campuran',
+    question: 'Lanjutkan pola deret campuran angka dan huruf berikut:\n3Z, 6X, 12V, 24T, ...',
+    svg: null,
+    options: [
+      { key: 'A', text: '36R', svg: null },
+      { key: 'B', text: '48S', svg: null },
+      { key: 'C', text: '48R', svg: null },
+      { key: 'D', text: '48Q', svg: null },
+      { key: 'E', text: '42R', svg: null }
+    ],
+    answer: 'C',
+    explanation: 'Langkah analisis dua komponen secara terpisah:\n1. Pola angka: 3 → 6 → 12 → 24 (dikali 2 tiap langkah), maka angka berikutnya = 24 × 2 = 48.\n2. Pola huruf (konversi angka): Z(26) → X(24) → V(22) → T(20) (berkurang 2 tiap langkah), maka huruf berikutnya = 20 − 2 = 18.\n3. Dari patokan O = 15 (P=16, Q=17, R=18), huruf ke-18 adalah R.\nHasil lengkapnya adalah 48R (Opsi C).'
+  },
+  {
+    id: 'tiu-50',
+    category: 'TIU',
+    subtopic: 'Numerik - Deret Huruf & Campuran',
+    question: 'Tentukan pasangan huruf berikutnya dari deret berikut:\nAZ, CX, FU, JQ, ...',
+    svg: null,
+    options: [
+      { key: 'A', text: 'NM', svg: null },
+      { key: 'B', text: 'OM', svg: null },
+      { key: 'C', text: 'PK', svg: null },
+      { key: 'D', text: 'NL', svg: null },
+      { key: 'E', text: 'OL', svg: null }
+    ],
+    answer: 'E',
+    explanation: 'Langkah cepat menggunakan posisi alfabet & pasangan cermin (jumlah = 27):\n1. Huruf pertama: A(1) → C(3) [+2] → F(6) [+3] → J(10) [+4]. Maka langkah berikutnya +5 → 10 + 5 = 15 = O.\n2. Huruf kedua merupakan pasangan cermin (A+Z = 1+26 = 27; C+X = 3+24 = 27; F+U = 6+21 = 27; J+Q = 10+17 = 27). Maka pasangan O(15) adalah 27 − 15 = 12 = L (setelah J=10, K=11, L=12).\nJadi suku berikutnya adalah OL (Opsi E).'
+  },
+
+  // =========================================================================
+  // 11. NUMERIK - BERHITUNG: DISTRIBUTIF & PERSENTASE BALIK (tiu-51 s.d. tiu-55)
+  // =========================================================================
+  {
+    id: 'tiu-51',
+    category: 'TIU',
+    subtopic: 'Numerik - Berhitung',
+    question: 'Hasil dari 76,4 × 9 + 23,6 × 9 adalah ...',
+    svg: null,
+    options: [
+      { key: 'A', text: '810', svg: null },
+      { key: 'B', text: '890', svg: null },
+      { key: 'C', text: '900', svg: null },
+      { key: 'D', text: '909', svg: null },
+      { key: 'E', text: '990', svg: null }
+    ],
+    answer: 'C',
+    explanation: 'Langkah cepat menggunakan sifat distributif (keluarkan faktor kembar 9):\n1. Jangan mengalikan desimal satu per satu! Keluarkan pengali kembar 9: (76,4 + 23,6) × 9.\n2. Jumlahkan di dalam kurung: 76,4 + 23,6 = 100.\n3. Kalikan hasil bulatnya: 100 × 9 = 900 (Opsi C).'
+  },
+  {
+    id: 'tiu-52',
+    category: 'TIU',
+    subtopic: 'Numerik - Berhitung',
+    question: 'Apabila 580 adalah x% dari 1.450, maka nilai x adalah ...',
+    svg: null,
+    options: [
+      { key: 'A', text: '35', svg: null },
+      { key: 'B', text: '38', svg: null },
+      { key: 'C', text: '42', svg: null },
+      { key: 'D', text: '40', svg: null },
+      { key: 'E', text: '45', svg: null }
+    ],
+    answer: 'D',
+    explanation: 'Langkah cepat mencari persentase balik (A adalah x% dari B → x = (A × 100) / B):\n1. Susun persamaan: 580 = (x / 100) × 1.450 → x = (580 × 100) / 1.450.\n2. Coret satu angka nol pada 100 dan 1.450: x = (580 × 10) / 145.\n3. Perhatikan bahwa 145 × 4 = 580 (karena 145 × 2 = 290, dan 290 × 2 = 580), sehingga 580 / 145 = 4.\n4. Diperoleh x = 4 × 10 = 40 (Opsi D).'
+  },
+  {
+    id: 'tiu-53',
+    category: 'TIU',
+    subtopic: 'Numerik - Berhitung',
+    question: 'Nilai dari 47,3 × 18 + 64,7 × 18 − 12 × 18 adalah ...',
+    svg: null,
+    options: [
+      { key: 'A', text: '1.800', svg: null },
+      { key: 'B', text: '1.620', svg: null },
+      { key: 'C', text: '1.780', svg: null },
+      { key: 'D', text: '1.880', svg: null },
+      { key: 'E', text: '1.980', svg: null }
+    ],
+    answer: 'A',
+    explanation: 'Langkah cepat sifat distributif 3 suku:\n1. Keluarkan faktor kembar 18 dari ketiga suku: (47,3 + 64,7 − 12) × 18.\n2. Hitung di dalam kurung: 47,3 + 64,7 = 112; lalu 112 − 12 = 100.\n3. Kalikan langsung: 100 × 18 = 1.800 (Opsi A).'
+  },
+  {
+    id: 'tiu-54',
+    category: 'TIU',
+    subtopic: 'Numerik - Berhitung',
+    question: 'Hasil dari 37,5 × 14 + 25 × 7 adalah ...',
+    svg: null,
+    options: [
+      { key: 'A', text: '625', svg: null },
+      { key: 'B', text: '650', svg: null },
+      { key: 'C', text: '675', svg: null },
+      { key: 'D', text: '725', svg: null },
+      { key: 'E', text: '700', svg: null }
+    ],
+    answer: 'E',
+    explanation: 'Langkah cepat menyamakan faktor distributif tersembunyi:\n1. Perhatikan 14 = 2 × 7, sehingga 37,5 × 14 = (37,5 × 2) × 7 = 75 × 7.\n2. Keluarkan faktor kembar 7: (75 + 25) × 7 = 100 × 7 = 700 (Opsi E).\n(Alternatif: ubah 25 × 7 = 12,5 × 14 → (37,5 + 12,5) × 14 = 50 × 14 = 700.)'
+  },
+  {
+    id: 'tiu-55',
+    category: 'TIU',
+    subtopic: 'Numerik - Berhitung',
+    question: 'Jika 270 adalah x% dari 720, maka nilai x adalah ...',
+    svg: null,
+    options: [
+      { key: 'A', text: '32,5', svg: null },
+      { key: 'B', text: '37,5', svg: null },
+      { key: 'C', text: '35', svg: null },
+      { key: 'D', text: '42,5', svg: null },
+      { key: 'E', text: '45', svg: null }
+    ],
+    answer: 'B',
+    explanation: 'Langkah cepat menggabungkan persentase balik & pecahan istimewa:\n1. Persentase x% = (270 / 720) × 100%.\n2. Coret angka nol menjadi 27 / 72, lalu bagi pembilang dan penyebut dengan 9 → diperoleh pecahan istimewa 3 / 8.\n3. Ingat tabel pecahan istimewa per-8: 3/8 = 0,375 = 37,5%, sehingga x = 37,5 (Opsi B).'
   }
 ];
