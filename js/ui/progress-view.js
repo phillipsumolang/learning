@@ -125,7 +125,8 @@ export function renderProgressView(
     onResetAllAttempts,
     onStartFirstExam,
     onPracticeSubtopic,
-    onPracticeUnseen
+    onPracticeUnseen,
+    onOpenLearnModule
   }
 ) {
   const analytics = computeProgressAnalytics(attempts);
@@ -488,7 +489,8 @@ export function renderProgressView(
     });
     renderSubtopicMastery(masteryBox, analytics.subtopicMastery, {
       allSubtopics,
-      onPracticeSubtopic
+      onPracticeSubtopic,
+      onOpenLearnModule
     });
     renderPracticeStreak(streakBox, streak);
 

@@ -418,3 +418,96 @@ test('Prioritas B & C: statistik per paket, target & countdown, streak heatmap, 
   assert.equal(coverage.seenCount, 30);
   assert.equal(coverage.unseenCount, 95);
 });
+
+test('Materi & Trik Cepat Olimpiade: validasi 8 modul TIU Numerik, Pecahan Istimewa (IMG_0336/0337), & cross-link soal', async () => {
+  const {
+    MATH_TRICK_MODULES,
+    getTrickModuleById,
+    getTrickModulesForSubtopic,
+    getRecommendedTrickForQuestion
+  } = await import('../js/data/math-tricks.js');
+
+  assert.equal(MATH_TRICK_MODULES.length, 8, 'Harus terdapat 8 modul trik cepat TIU Numerik');
+  const ids = new Set(MATH_TRICK_MODULES.map((m) => m.id));
+  assert.equal(ids.size, 8, 'Seluruh ID modul wajib unik');
+
+  const tiuSubtopics = new Set(QUESTIONS_TIU.map((q) => q.subtopic));
+  for (const mod of MATH_TRICK_MODULES) {
+    assert.ok(mod.title && mod.summary, `Modul ${mod.id} wajib memiliki judul & ringkasan`);
+    assert.ok(mod.rules.length >= 3, `Modul ${mod.id} minimal memiliki 3 aturan kunci`);
+    assert.ok(mod.workedExamples.length >= 2, `Modul ${mod.id} minimal memiliki 2 contoh bertahap`);
+    for (const sub of mod.relatedSubtopics) {
+      assert.ok(tiuSubtopics.has(sub), `Subtopik terkait "${sub}" pada ${mod.id} harus ada di bank soal TIU`);
+    }
+  }
+
+  // Verifikasi materi pecahan per-8 (IMG_0336) & contoh coret silang = 1,8 (IMG_0337)
+  const fracMod = getTrickModuleById('pecahan-istimewa');
+  const per8Rows = fracMod.cheatTables[0].rows.map((r) => r.decimal);
+  for (const expected of ['0,125', '0,375', '0,625', '0,875']) {
+    assert.ok(per8Rows.includes(expected), `Tabel pecahan istimewa wajib memuat ${expected}`);
+  }
+  assert.equal(fracMod.workedExamples[0].finalAnswer, '1,8');
+
+  // Cross-link soal TIU Numerik ke modul yang tepat
+  const tiu17 = QUESTIONS_TIU.find((q) => q.id === 'tiu-17');
+  assert.equal(getRecommendedTrickForQuestion(tiu17)?.id, 'pecahan-istimewa');
+  const tiu18 = QUESTIONS_TIU.find((q) => q.id === 'tiu-18');
+  assert.equal(getRecommendedTrickForQuestion(tiu18)?.id, 'identitas-aljabar');
+  assert.ok(getTrickModulesForSubtopic('Numerik - Berhitung').length >= 3);
+});
+
+test('Mini-Drill Hitung Cepat & Penyimpanan Progress Belajar (termasuk Export/Import)', async () => {
+  const { DRILL_MODES, generateDrillQuestion, generateDrillSet } = await import(
+    '../js/engine/math-drill.js'
+  );
+  const { getLearnProgress, toggleModuleCompleted, recordDrillBest } = await import(
+    '../js/engine/storage.js'
+  );
+
+  // Deterministic PRNG agar hasil uji 100% reprodusibel
+  let seed = 1337;
+  const rng = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+
+  for (const modeObj of DRILL_MODES) {
+    for (let i = 0; i < 50; i += 1) {
+      const q = generateDrillQuestion(modeObj.id, rng);
+      assert.ok(q.promptHtml && !q.promptHtml.includes('NaN') && !q.promptHtml.includes('undefined'));
+      assert.equal(q.options.length, 4, `Mode ${modeObj.id} wajib memiliki 4 opsi`);
+      const correctCount = q.options.filter((o) => o.correct).length;
+      assert.equal(correctCount, 1, `Mode ${modeObj.id} wajib memiliki tepat 1 jawaban benar`);
+      const uniqueLabels = new Set(q.options.map((o) => o.label));
+      assert.equal(uniqueLabels.size, 4, `Opsi pada mode ${modeObj.id} wajib unik tanpa duplikat`);
+      assert.ok(q.trickHint && q.trickHint.length > 10);
+    }
+    const set = generateDrillSet(modeObj.id, 10, rng);
+    assert.equal(set.length, 10);
+  }
+
+  const storage = createMockStorage();
+  assert.deepEqual(getLearnProgress(storage).completedModuleIds, []);
+
+  toggleModuleCompleted('pecahan-istimewa', storage);
+  toggleModuleCompleted('identitas-aljabar', storage);
+  assert.equal(getLearnProgress(storage).completedModuleIds.length, 2);
+
+  // Toggle ulang membatalkan status selesai
+  toggleModuleCompleted('identitas-aljabar', storage);
+  assert.deepEqual(getLearnProgress(storage).completedModuleIds, ['pecahan-istimewa']);
+
+  // Catat rekor drill: skor lebih tinggi atau waktu lebih cepat
+  const r1 = recordDrillBest('fractions', { score: 8, total: 10, avgSec: 4.5 }, storage);
+  assert.equal(r1.isNewRecord, true);
+  const r2 = recordDrillBest('fractions', { score: 8, total: 10, avgSec: 5.0 }, storage);
+  assert.equal(r2.isNewRecord, false);
+  const r3 = recordDrillBest('fractions', { score: 8, total: 10, avgSec: 3.2 }, storage);
+  assert.equal(r3.isNewRecord, true);
+  assert.equal(getLearnProgress(storage).drillBest.fractions.avgSec, 3.2);
+
+  // Roundtrip Export/Import membawa learnProgress
+  const exported = serializeExportPayload(storage);
+  const target = createMockStorage();
+  importProgressPayload(exported, { merge: true }, target);
+  assert.deepEqual(getLearnProgress(target).completedModuleIds, ['pecahan-istimewa']);
+  assert.equal(getLearnProgress(target).drillBest.fractions.avgSec, 3.2);
+});

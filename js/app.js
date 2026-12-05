@@ -32,6 +32,9 @@ import {
   saveAttempt,
   deleteAttempt,
   clearAllAttempts,
+  getLearnProgress,
+  toggleModuleCompleted,
+  recordDrillBest,
   serializeExportPayload,
   importProgressPayload
 } from './engine/storage.js';
@@ -39,6 +42,7 @@ import { createSessionTiming, getLiveSessionTiming } from './engine/timer.js';
 import { ExamController } from './ui/exam-view.js';
 import { renderReviewView } from './ui/review-view.js';
 import { renderProgressView } from './ui/progress-view.js';
+import { renderLearnView } from './ui/learn-view.js';
 
 const ALL_SUBTOPICS = listAllSubtopics();
 
@@ -60,6 +64,7 @@ function formatShortDate(iso) {
 
 const views = {
   home: document.getElementById('view-home'),
+  learn: document.getElementById('view-learn'),
   exam: document.getElementById('view-exam'),
   review: document.getElementById('view-review'),
   progress: document.getElementById('view-progress')
@@ -67,8 +72,11 @@ const views = {
 
 const navButtons = {
   home: document.getElementById('nav-btn-home'),
+  learn: document.getElementById('nav-btn-learn'),
   progress: document.getElementById('nav-btn-progress')
 };
+
+let activeLearnHandle = null;
 
 const modalBackdrop = document.getElementById('app-modal-backdrop');
 const toastRegion = document.getElementById('app-toast-region');
@@ -226,6 +234,11 @@ function syncUrlHash(targetHash, { replace = false } = {}) {
 }
 
 function switchView(targetKey) {
+  if (targetKey !== 'learn' && activeLearnHandle) {
+    activeLearnHandle.cleanup();
+    activeLearnHandle = null;
+  }
+
   for (const [key, section] of Object.entries(views)) {
     section.hidden = key !== targetKey;
   }
@@ -461,6 +474,9 @@ function openAttemptReview(attemptId, { updateHistory = true, replaceHistory = f
     onPracticeSubtopic: (category, subtopic) => {
       startSubtopicPractice(category, subtopic);
     },
+    onOpenLearnModule: (moduleId) => {
+      openLearnPage({ moduleId });
+    },
     onShareAttempt: (targetAttempt) => {
       const text = formatShareableScoreText(targetAttempt, getShareSiteUrl());
       shareOrCopyText({
@@ -477,6 +493,32 @@ function openAttemptReview(attemptId, { updateHistory = true, replaceHistory = f
   switchView('review');
 }
 
+function openLearnPage({ moduleId = null, tab = 'modules', updateHistory = true } = {}) {
+  if (activeLearnHandle) {
+    activeLearnHandle.cleanup();
+    activeLearnHandle = null;
+  }
+
+  activeLearnHandle = renderLearnView(views.learn, {
+    initialModuleId: moduleId,
+    initialTab: tab,
+    learnProgress: getLearnProgress(),
+    onSelectModuleUrl: (nextModuleId) => {
+      syncUrlHash(`#materi/${encodeURIComponent(nextModuleId)}`, { replace: true });
+    },
+    onToggleComplete: (modId) => toggleModuleCompleted(modId),
+    onRecordDrillBest: (mode, stats) => recordDrillBest(mode, stats),
+    onPracticeSubtopic: (category, subtopic) => startSubtopicPractice(category, subtopic),
+    notify: showToast
+  });
+
+  if (updateHistory) {
+    const targetHash = moduleId ? `#materi/${encodeURIComponent(moduleId)}` : '#materi';
+    syncUrlHash(targetHash);
+  }
+  switchView('learn');
+}
+
 function openProgressPage({ updateHistory = true } = {}) {
   const settings = getSettings();
   const attempts = getAttempts();
@@ -488,6 +530,7 @@ function openProgressPage({ updateHistory = true } = {}) {
     onOpenAttemptReview: (attemptId) => openAttemptReview(attemptId),
     onPracticeSubtopic: (category, subtopic) => startSubtopicPractice(category, subtopic),
     onPracticeUnseen: (unseenIds) => startUnseenPractice(unseenIds),
+    onOpenLearnModule: (moduleId) => openLearnPage({ moduleId }),
     onDeleteAttempt: (attemptId) => {
       deleteAttempt(attemptId);
       updateProgressBadgeCount();
@@ -997,6 +1040,14 @@ function handleRouteChange() {
     return;
   }
 
+  if (hash === '#materi' || hash.startsWith('#materi/')) {
+    const modId = hash.startsWith('#materi/')
+      ? decodeURIComponent(hash.slice('#materi/'.length))
+      : null;
+    openLearnPage({ moduleId: modId || null, updateHistory: false });
+    return;
+  }
+
   if (hash === '#progress') {
     openProgressPage({ updateHistory: false });
     return;
@@ -1028,6 +1079,10 @@ navButtons.home?.addEventListener('click', () => {
   syncUrlHash('#beranda');
   renderHomeView();
   switchView('home');
+});
+
+navButtons.learn?.addEventListener('click', () => {
+  openLearnPage();
 });
 
 navButtons.progress?.addEventListener('click', () => {

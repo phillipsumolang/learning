@@ -12,6 +12,9 @@ Aplikasi web latihan ujian **Seleksi Kompetensi Dasar (SKD) CPNS** berstandar **
   - **Simulasi CAT SKD Penuh (110 Soal / 100 Menit)** dengan timer hitung mundur akurat, penanda *Ragu-Ragu*, filter nomor soal, pintasan keyboard (`A–E`, `←/→`, `R`), dan *auto-save* sesi bila halaman tertutup/ter-refresh.
   - **Tryout Sprint 30 Soal (25 Menit)** & **Latihan Fokus per Subtes (TWK / TIU / TKP)** dengan opsi *Mode Belajar* (cek kunci dan pembahasan langsung).
   - **Latihan Adaptif Berbasis Riwayat**: satu klik untuk melatih sub-materi terlemah, mengulang soal yang salah/kosong dari ujian sebelumnya, atau mengerjakan soal bank yang belum pernah dijawab.
+- **Materi & Trik Cepat Matematika ala Tim Olimpiade**:
+  - **8 Modul TIU Numerik**: Pecahan Istimewa & Trik Coret (`1/8 = 0,125` s.d. `7/8 = 0,875`), Identitas Aljabar, Perkalian Kilat & Angka Satuan, Akar & Pangkat Cepat, Komutatif Persen & Aritmetika Sosial, Metode O-W-T & Proyek Terhenti, Gerak Relatif, serta Deret & Rata-Rata Metode Gauss.
+  - Dilengkapi **Tabel Sakti Mode Uji Hafalan**, papan contoh soal coret silang bertahap, serta **Arena Mini-Drill Hitung Cepat** (generator soal refleks & coret silang tanpa batas).
 - **Analitik Progress & Evaluasi Mendalam**:
   - Grafik SVG interaktif tren perkembangan skor **Total SKD**, **TWK**, **TIU**, dan **TKP** beserta garis ambang resmi dan **Target Skor** pribadi + hitung mundur **Tanggal Ujian**.
   - **Evaluasi Jarak Aman Ambang Batas** (mendeteksi kelulusan tipis yang rawan), **Analisis Kecepatan per Soal**, serta **Peta Nomor Jawaban** interaktif di halaman pembahasan.

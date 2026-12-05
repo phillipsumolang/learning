@@ -1,5 +1,6 @@
 import { FORMATION_PROFILES } from '../config.js';
 import { buildFullSubtopicCatalog } from '../engine/insights.js';
+import { getTrickModulesForSubtopic } from '../data/math-tricks.js';
 
 function escapeHtml(value) {
   return String(value ?? '')
@@ -313,7 +314,7 @@ export function renderScoreTrendChart(
 export function renderSubtopicMastery(
   container,
   subtopicMastery = [],
-  { allSubtopics = [], onPracticeSubtopic = null } = {}
+  { allSubtopics = [], onPracticeSubtopic = null, onOpenLearnModule = null } = {}
 ) {
   const catalog =
     allSubtopics.length > 0
@@ -382,6 +383,11 @@ export function renderSubtopicMastery(
           ? `${item.bankCount || 0} soal tersedia`
           : `${item.pct}% (${item.earned}/${item.max})`;
 
+        const trickMod =
+          onOpenLearnModule && item.category === 'TIU'
+            ? getTrickModulesForSubtopic(item.subtopic)[0] || null
+            : null;
+
         return `
           <div class="topic-row">
             <div class="topic-row__meta">
@@ -392,6 +398,11 @@ export function renderSubtopicMastery(
               <div class="topic-row__right">
                 <span class="tag ${statusTagClass[item.status]}">${statusLabel[item.status]}</span>
                 <span class="mono-num topic-row__score">${escapeHtml(scoreText)}</span>
+                ${
+                  trickMod
+                    ? `<button type="button" class="btn btn--ghost btn--xs" data-open-trick="${escapeHtml(trickMod.id)}" title="Pelajari trik cepat: ${escapeHtml(trickMod.title)}">Trik</button>`
+                    : ''
+                }
                 ${
                   onPracticeSubtopic
                     ? `<button type="button" class="btn btn--secondary btn--xs" data-practice-cat="${escapeHtml(item.category)}" data-practice-sub="${escapeHtml(item.subtopic)}">Latih</button>`
@@ -435,6 +446,14 @@ export function renderSubtopicMastery(
         render();
       });
     });
+
+    if (onOpenLearnModule) {
+      container.querySelectorAll('[data-open-trick]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          onOpenLearnModule(btn.getAttribute('data-open-trick'));
+        });
+      });
+    }
 
     if (onPracticeSubtopic) {
       container.querySelectorAll('[data-practice-cat]').forEach((btn) => {

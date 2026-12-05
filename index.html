@@ -66,7 +66,12 @@
 
         <nav class="main-nav" aria-label="Navigasi Utama">
           <button type="button" class="main-nav__btn" id="nav-btn-home" aria-current="page">
-            Paket Latihan
+            <span class="nav-label-desktop">Paket Latihan</span>
+            <span class="nav-label-mobile">Latihan</span>
+          </button>
+          <button type="button" class="main-nav__btn" id="nav-btn-learn">
+            <span class="nav-label-desktop">Materi &amp; Trik</span>
+            <span class="nav-label-mobile">Materi</span>
           </button>
           <button type="button" class="main-nav__btn" id="nav-btn-progress">
             <span class="nav-label-desktop">Progress &amp; Riwayat Nilai</span>
@@ -96,6 +101,7 @@
 
     <main class="main-container" id="main-content">
       <section id="view-home" class="view-section"></section>
+      <section id="view-learn" class="view-section" hidden></section>
       <section id="view-exam" class="view-section" hidden></section>
       <section id="view-review" class="view-section" hidden></section>
       <section id="view-progress" class="view-section" hidden></section>
