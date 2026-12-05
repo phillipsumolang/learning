@@ -12,9 +12,14 @@ export const DRILL_MODES = [
     shortDesc: 'Operasi campuran desimal istimewa × pecahan campuran'
   },
   {
+    id: 'patterns',
+    label: 'Rasio, Distributif, x% & Huruf EJOTY',
+    shortDesc: 'Rasio bertingkat, pola huruf/campuran, sifat distributif, & cari x%'
+  },
+  {
     id: 'mixed',
-    label: 'Campuran Trik Olimpiade',
-    shortDesc: 'Pecahan istimewa, a²−b², kuadrat akhir 5, komutatif persen, ×25/125'
+    label: 'Campuran Semua Trik Olimpiade',
+    shortDesc: 'Gabungan pecahan, coret silang, a²−b², rasio, distributif, x%, & EJOTY'
   }
 ];
 
@@ -301,6 +306,207 @@ function genFastMultiplyDrill(rng) {
   };
 }
 
+/**
+ * Generator Rasio Bertingkat 3 Variabel (Pola IMG_0339: p:q dan r:q -> r:p)
+ */
+const CHAINED_RATIO_BANK = [
+  { p: 3, q1: 4, r: 7, q2: 8, mult1: 2, mult2: 1 }, // p:q=6:8, r:q=7:8 -> r:p = 7:6
+  { p: 2, q1: 3, r: 5, q2: 6, mult1: 2, mult2: 1 }, // p:q=4:6, r:q=5:6 -> r:p = 5:4
+  { p: 3, q1: 5, r: 7, q2: 10, mult1: 2, mult2: 1 }, // p:q=6:10, r:q=7:10 -> r:p = 7:6
+  { p: 2, q1: 3, r: 7, q2: 9, mult1: 3, mult2: 1 }, // p:q=6:9, r:q=7:9 -> r:p = 7:6
+  { p: 4, q1: 5, r: 9, q2: 10, mult1: 2, mult2: 1 }, // p:q=8:10, r:q=9:10 -> r:p = 9:8
+  { p: 3, q1: 4, r: 5, q2: 6, mult1: 3, mult2: 2 }, // p:q=9:12, r:q=10:12 -> r:p = 10:9
+  { p: 2, q1: 5, r: 7, q2: 15, mult1: 3, mult2: 1 }, // p:q=6:15, r:q=7:15 -> r:p = 7:6
+  { p: 5, q1: 6, r: 7, q2: 4, mult1: 2, mult2: 3 }  // p:q=10:12, r:q=21:12 -> r:p = 21:10
+];
+
+function genChainedRatioDrill(rng) {
+  const item = pick(CHAINED_RATIO_BANK, rng);
+  const pEq = item.p * item.mult1;
+  const qEq = item.q1 * item.mult1;
+  const rEq = item.r * item.mult2;
+  const g = gcd(rEq, pEq);
+  const ansA = rEq / g;
+  const ansB = pEq / g;
+  const correctLabel = `${ansA} : ${ansB}`;
+
+  const rawDistractors = [
+    `${ansB} : ${ansA}`,
+    `${item.r} : ${qEq}`,
+    `${item.r} : ${item.p}`,
+    `${ansA + 1} : ${ansB}`,
+    `${ansA} : ${ansB + 1}`,
+    `${item.p} : ${item.r}`
+  ];
+  const used = new Set([correctLabel]);
+  const distractors = [];
+  for (const d of shuffle(rawDistractors, rng)) {
+    if (!used.has(d)) {
+      used.add(d);
+      distractors.push({ label: d, html: d, correct: false });
+    }
+    if (distractors.length === 3) break;
+  }
+
+  return {
+    mode: 'patterns',
+    tag: 'Rasio Bertingkat',
+    promptHtml: `Jika p : q = <strong>${item.p} : ${item.q1}</strong> dan r : q = <strong>${item.r} : ${item.q2}</strong>, maka r : p = …`,
+    options: shuffle(
+      [{ label: correctLabel, html: correctLabel, correct: true }, ...distractors],
+      rng
+    ),
+    answerLabel: correctLabel,
+    trickHint: `Samakan variabel penghubung q menjadi ${qEq}: p : q = ${pEq} : ${qEq} dan r : q = ${rEq} : ${qEq}. Maka r : p = ${rEq} : ${pEq}${g > 1 ? ` = ${correctLabel}` : ''}.`
+  };
+}
+
+/**
+ * Generator Deret Huruf & Campuran Angka-Huruf (Pola IMG_0340 + EJOTY)
+ */
+const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+
+function genLetterSequenceDrill(rng) {
+  const isAlphanumeric = rng() < 0.6;
+
+  if (isAlphanumeric) {
+    const startNum = pick([1, 2, 3, 4, 5], rng);
+    const numStep = pick([2, 3, 4], rng);
+    const letterStep = pick([2, 3, 4], rng);
+    const startPos = Math.floor(rng() * (25 - 3 * letterStep)); // 0-indexed
+    const terms = [0, 1, 2].map(
+      (i) => `${startNum + i * numStep}${ALPHABET[startPos + i * letterStep]}`
+    );
+    const ansNum = startNum + 3 * numStep;
+    const ansPos = startPos + 3 * letterStep;
+    const ansChar = ALPHABET[ansPos];
+    const correctLabel = `${ansNum}${ansChar}`;
+
+    const candidates = [
+      `${ansNum}${ALPHABET[Math.max(0, ansPos - 1)]}`,
+      `${ansNum}${ALPHABET[Math.min(25, ansPos + 1)]}`,
+      `${ansNum + numStep}${ansChar}`,
+      `${ansNum - 1}${ansChar}`,
+      `${ansNum}${ALPHABET[Math.max(0, ansPos - 2)]}`
+    ];
+    const used = new Set([correctLabel]);
+    const distractors = [];
+    for (const c of shuffle(candidates, rng)) {
+      if (!used.has(c)) {
+        used.add(c);
+        distractors.push({ label: c, html: c, correct: false });
+      }
+      if (distractors.length === 3) break;
+    }
+
+    return {
+      mode: 'patterns',
+      tag: 'Pola Angka-Huruf (EJOTY)',
+      promptHtml: `${terms.join(', &nbsp;')}, &nbsp;<strong>…</strong>`,
+      options: shuffle(
+        [{ label: correctLabel, html: correctLabel, correct: true }, ...distractors],
+        rng
+      ),
+      answerLabel: correctLabel,
+      trickHint: `Angka (+${numStep}): ${startNum}→${startNum + numStep}→${startNum + 2 * numStep}→${ansNum}. Huruf (+${letterStep} via EJOTY): ${ALPHABET[startPos]}(${startPos + 1})→${ALPHABET[startPos + letterStep]}(${startPos + letterStep + 1})→${ALPHABET[startPos + 2 * letterStep]}(${startPos + 2 * letterStep + 1})→${ansChar}(${ansPos + 1}).`
+    };
+  }
+
+  // Larik ganda 2 pola huruf (seperti D, Q, G, O, J, M, ...)
+  const oddStart = pick([0, 1, 2, 3, 4], rng); // A..E
+  const oddStep = pick([2, 3, 4], rng);
+  const evenStart = pick([14, 15, 16, 17, 18, 19], rng); // O..T
+  const evenStep = pick([-2, -3], rng);
+  const seq = [
+    ALPHABET[oddStart],
+    ALPHABET[evenStart],
+    ALPHABET[oddStart + oddStep],
+    ALPHABET[evenStart + evenStep],
+    ALPHABET[oddStart + 2 * oddStep],
+    ALPHABET[evenStart + 2 * evenStep]
+  ];
+  const ansPos = oddStart + 3 * oddStep;
+  const correctLabel = ALPHABET[ansPos];
+  const candidates = [
+    ALPHABET[Math.max(0, ansPos - 1)],
+    ALPHABET[Math.min(25, ansPos + 1)],
+    ALPHABET[Math.max(0, ansPos - 2)],
+    ALPHABET[Math.min(25, ansPos + 2)],
+    ALPHABET[Math.max(0, evenStart + 3 * evenStep)]
+  ];
+  const used = new Set([correctLabel]);
+  const distractors = [];
+  for (const c of shuffle(candidates, rng)) {
+    if (!used.has(c)) {
+      used.add(c);
+      distractors.push({ label: c, html: c, correct: false });
+    }
+    if (distractors.length === 3) break;
+  }
+
+  return {
+    mode: 'patterns',
+    tag: 'Deret Huruf Larik Ganda',
+    promptHtml: `${seq.join(', &nbsp;')}, &nbsp;<strong>…</strong>`,
+    options: shuffle(
+      [{ label: correctLabel, html: correctLabel, correct: true }, ...distractors],
+      rng
+    ),
+    answerLabel: correctLabel,
+    trickHint: `Fokus larik ganjil (suku 1, 3, 5, 7): ${seq[0]}(${oddStart + 1}) → ${seq[2]}(${oddStart + oddStep + 1}) → ${seq[4]}(${oddStart + 2 * oddStep + 1}) [+${oddStep}] → posisi ${ansPos + 1} = ${correctLabel}.`
+  };
+}
+
+/**
+ * Generator Sifat Distributif Faktor Kembar (Pola IMG_0341 atas: 76,4×9 + 23,6×9)
+ */
+function genDistributiveDrill(rng) {
+  const sumTarget = pick([100, 100, 200, 50], rng);
+  const factor = pick([7, 8, 9, 12, 14, 15, 16, 18, 25], rng);
+  const decPart = pick([0.2, 0.3, 0.4, 0.6, 0.7, 0.8], rng);
+  const aInt = Math.floor(sumTarget * (0.25 + rng() * 0.5));
+  const a = Math.round((aInt + decPart) * 10) / 10;
+  const b = Math.round((sumTarget - a) * 10) / 10;
+  const answer = sumTarget * factor;
+
+  return {
+    mode: 'patterns',
+    tag: 'Sifat Distributif',
+    promptHtml: `${formatIdNumber(a)} &times; ${factor} + ${formatIdNumber(b)} &times; ${factor} = …`,
+    options: buildNumericOptions(answer, [-factor, factor, -100, 100, -10, 10, 50, -50], rng),
+    answerLabel: formatIdNumber(answer),
+    trickHint: `Keluarkan faktor kembar ${factor}: (${formatIdNumber(a)} + ${formatIdNumber(b)}) × ${factor} = ${sumTarget} × ${factor} = ${formatIdNumber(answer)}.`
+  };
+}
+
+/**
+ * Generator Persentase Balik x% (Pola IMG_0341 bawah: 580 adalah x% dari 1450)
+ */
+const REVERSE_PERCENT_BANK = [
+  { a: 580, b: 1450, x: 40 },
+  { a: 270, b: 720, x: 37.5 },
+  { a: 180, b: 450, x: 40 },
+  { a: 210, b: 840, x: 25 },
+  { a: 360, b: 600, x: 60 },
+  { a: 175, b: 700, x: 25 },
+  { a: 375, b: 600, x: 62.5 },
+  { a: 135, b: 900, x: 15 },
+  { a: 420, b: 1200, x: 35 },
+  { a: 225, b: 1800, x: 12.5 }
+];
+
+function genReversePercentDrill(rng) {
+  const item = pick(REVERSE_PERCENT_BANK, rng);
+  return {
+    mode: 'patterns',
+    tag: 'Cari Persentase x%',
+    promptHtml: `<strong>${formatIdNumber(item.a)}</strong> adalah <strong>x%</strong> dari <strong>${formatIdNumber(item.b)}</strong>. Nilai x = …`,
+    options: buildNumericOptions(item.x, [-10, -5, -2.5, 2.5, 5, 10, 12.5, -12.5], rng),
+    answerLabel: formatIdNumber(item.x),
+    trickHint: `Tulis x = (${formatIdNumber(item.a)} × 100) / ${formatIdNumber(item.b)}, coret angka nol lalu sederhanakan pecahannya → x = ${formatIdNumber(item.x)}.`
+  };
+}
+
 export function generateDrillQuestion(mode = 'fractions', rng = Math.random) {
   if (mode === 'fractions') {
     return genFractionReflex(rng);
@@ -308,14 +514,24 @@ export function generateDrillQuestion(mode = 'fractions', rng = Math.random) {
   if (mode === 'cancellation') {
     return genCancellationDrill(rng);
   }
+  if (mode === 'patterns') {
+    const roll = rng();
+    if (roll < 0.25) return genChainedRatioDrill(rng);
+    if (roll < 0.5) return genLetterSequenceDrill(rng);
+    if (roll < 0.75) return genDistributiveDrill(rng);
+    return genReversePercentDrill(rng);
+  }
 
   const roll = rng();
-  if (roll < 0.22) return genFractionReflex(rng);
-  if (roll < 0.44) return genCancellationDrill(rng);
-  if (roll < 0.62) return genDiffSquaresDrill(rng);
-  if (roll < 0.76) return genSquareEnding5Drill(rng);
-  if (roll < 0.88) return genCommutativePercentDrill(rng);
-  return genFastMultiplyDrill(rng);
+  if (roll < 0.14) return genFractionReflex(rng);
+  if (roll < 0.28) return genCancellationDrill(rng);
+  if (roll < 0.40) return genChainedRatioDrill(rng);
+  if (roll < 0.52) return genLetterSequenceDrill(rng);
+  if (roll < 0.64) return genDistributiveDrill(rng);
+  if (roll < 0.76) return genReversePercentDrill(rng);
+  if (roll < 0.85) return genDiffSquaresDrill(rng);
+  if (roll < 0.93) return genSquareEnding5Drill(rng);
+  return rng() < 0.5 ? genCommutativePercentDrill(rng) : genFastMultiplyDrill(rng);
 }
 
 export function generateDrillSet(mode = 'fractions', count = 10, rng = Math.random) {
