@@ -80,10 +80,13 @@ export function scoreExamSession({
   participantName = '',
   packageInfo = {},
   elapsedSeconds = 0,
-  completedAt = new Date().toISOString()
+  completedAt = new Date().toISOString(),
+  timeSpent = null
 }) {
   const formation = FORMATION_PROFILES[formationId] || FORMATION_PROFILES.umum;
   const flaggedSet = new Set(flagged);
+  const hasTiming = Boolean(timeSpent && typeof timeSpent === 'object');
+  const roundedTimeSpent = {};
 
   const subtests = {
     TWK: {
@@ -148,6 +151,14 @@ export function scoreExamSession({
     bucket.maxScore += outcome.maxPossible;
     bucket.score += outcome.earned;
 
+    let seconds = null;
+    if (hasTiming) {
+      const raw = Number(timeSpent[question.id]);
+      seconds = Number.isFinite(raw) && raw > 0 ? Math.round(raw) : 0;
+      roundedTimeSpent[question.id] = seconds;
+      bucket.timeSeconds = (bucket.timeSeconds || 0) + seconds;
+    }
+
     if (!outcome.answered) {
       bucket.blankCount += 1;
     } else {
@@ -192,7 +203,8 @@ export function scoreExamSession({
       earned: outcome.earned,
       maxPossible: outcome.maxPossible,
       isOptimal: outcome.isOptimal,
-      flagged: flaggedSet.has(question.id)
+      flagged: flaggedSet.has(question.id),
+      seconds
     });
   }
 
@@ -204,6 +216,8 @@ export function scoreExamSession({
     const st = subtests[key];
     totalScore += st.score;
     maxTotalScore += st.maxScore;
+    st.avgSecondsPerQuestion =
+      hasTiming && st.questionCount > 0 ? Math.round((st.timeSeconds || 0) / st.questionCount) : null;
 
     if (st.active) {
       st.threshold = computeSubtestThreshold(key, st.questionCount, formation);
@@ -251,8 +265,17 @@ export function scoreExamSession({
     passedOverall,
     subtests,
     subtopicStats: Object.values(subtopicStats),
-    itemResults
+    itemResults,
+    timeSpent: hasTiming ? roundedTimeSpent : null
   };
+}
+
+/**
+ * Sesi latihan khusus (topik lemah, soal salah, soal baru) dibuat dinamis dengan ID `custom-*`.
+ * Sesi ini tetap dihitung di penguasaan materi, namun tidak dimasukkan ke grafik tren skor.
+ */
+export function isPracticeDrillAttempt(attempt) {
+  return typeof attempt?.packageId === 'string' && attempt.packageId.startsWith('custom-');
 }
 
 /**
@@ -293,9 +316,12 @@ export function computeProgressAnalytics(attempts = []) {
   );
 
   const totalAttempts = chronological.length;
-  const fullAttempts = chronological.filter((a) => a.isFullSkd);
-  const passCount = chronological.filter((a) => a.passedOverall).length;
-  const passRate = totalAttempts > 0 ? Math.round((passCount / totalAttempts) * 100) : 0;
+  const scoredAttempts = chronological.filter((a) => !isPracticeDrillAttempt(a));
+  const scoredAttemptsCount = scoredAttempts.length;
+  const drillAttemptsCount = totalAttempts - scoredAttemptsCount;
+  const fullAttempts = scoredAttempts.filter((a) => a.isFullSkd);
+  const passCount = scoredAttempts.filter((a) => a.passedOverall).length;
+  const passRate = scoredAttemptsCount > 0 ? Math.round((passCount / scoredAttemptsCount) * 100) : 0;
 
   const bestFullScore = fullAttempts.length > 0
     ? Math.max(...fullAttempts.map((a) => a.totalScore))
@@ -305,8 +331,8 @@ export function computeProgressAnalytics(attempts = []) {
     ? Math.round(fullAttempts.reduce((acc, a) => acc + a.totalScore, 0) / fullAttempts.length)
     : null;
 
-  const bestPercentage = totalAttempts > 0
-    ? Math.max(...chronological.map((a) => a.percentage ?? 0))
+  const bestPercentage = scoredAttemptsCount > 0
+    ? Math.max(...scoredAttempts.map((a) => a.percentage ?? 0))
     : 0;
 
   let latestDelta = null;
@@ -314,11 +340,13 @@ export function computeProgressAnalytics(attempts = []) {
     const last = fullAttempts[fullAttempts.length - 1];
     const prev = fullAttempts[fullAttempts.length - 2];
     latestDelta = last.totalScore - prev.totalScore;
-  } else if (chronological.length >= 2) {
-    const last = chronological[chronological.length - 1];
-    const prev = chronological[chronological.length - 2];
+  } else if (scoredAttempts.length >= 2) {
+    const last = scoredAttempts[scoredAttempts.length - 1];
+    const prev = scoredAttempts[scoredAttempts.length - 2];
     latestDelta = Math.round((last.percentage - prev.percentage) * 10) / 10;
   }
+
+  const latestScoredAttempt = scoredAttempts.length > 0 ? scoredAttempts[scoredAttempts.length - 1] : null;
 
   const topicMap = new Map();
   let totalQuestionsAnswered = 0;
@@ -348,7 +376,7 @@ export function computeProgressAnalytics(attempts = []) {
     }))
     .sort((a, b) => a.pct - b.pct || b.count - a.count);
 
-  const trendSeries = chronological.map((attempt, index) => ({
+  const trendSeries = scoredAttempts.map((attempt, index) => ({
     index: index + 1,
     id: attempt.id,
     completedAt: attempt.completedAt,
@@ -371,6 +399,8 @@ export function computeProgressAnalytics(attempts = []) {
 
   return {
     totalAttempts,
+    scoredAttemptsCount,
+    drillAttemptsCount,
     fullAttemptsCount: fullAttempts.length,
     passCount,
     passRate,
@@ -378,6 +408,7 @@ export function computeProgressAnalytics(attempts = []) {
     avgFullScore,
     bestPercentage,
     latestDelta,
+    latestScoredAttempt,
     totalQuestionsAnswered,
     trendSeries,
     subtopicMastery

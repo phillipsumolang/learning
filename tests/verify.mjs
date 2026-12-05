@@ -261,3 +261,160 @@ test('Timer Ujian: Simpan & Keluar menjeda sisa waktu tanpa hangus saat dilanjut
   assert.equal(migrated.remainingSeconds, 500);
   assert.equal(migrated.elapsedSeconds, 100);
 });
+
+test('Prioritas A: margin ambang batas, rekomendasi topik lemah, & katalog sub-materi lengkap', async () => {
+  const {
+    computeThresholdMargins,
+    getStudyRecommendations,
+    getImperfectQuestionIds,
+    buildFullSubtopicCatalog
+  } = await import('../js/engine/insights.js');
+  const { listAllSubtopics, buildCustomPackage, getQuestionIdsBySubtopic } = await import(
+    '../js/data/packages.js'
+  );
+
+  const questions = resolveQuestionsByIds(buildSessionQuestions('skd-full-utama'));
+  // Susun jawaban: TWK tepat 70 (14 benar -> margin +5 tipis), TIU 75 (15 benar -> kurang 5), TKP semua poin 4 (180 -> +14 aman)
+  const answers = {};
+  let twkCorrect = 0;
+  let tiuCorrect = 0;
+  for (const q of questions) {
+    if (q.category === 'TWK') {
+      if (twkCorrect < 14) {
+        answers[q.id] = q.answer;
+        twkCorrect += 1;
+      } else {
+        answers[q.id] = q.options.find((o) => o.key !== q.answer).key;
+      }
+    } else if (q.category === 'TIU') {
+      if (tiuCorrect < 15) {
+        answers[q.id] = q.answer;
+        tiuCorrect += 1;
+      }
+      // sisanya dikosongkan
+    } else {
+      answers[q.id] = q.options.find((o) => o.points === 4).key;
+    }
+  }
+
+  const attempt = scoreExamSession({
+    questions,
+    answers,
+    formationId: 'umum',
+    packageInfo: { id: 'skd-full-utama', title: 'SKD Utama', isFullSkd: true }
+  });
+
+  const margins = computeThresholdMargins(attempt);
+  const byCode = Object.fromEntries(margins.items.map((m) => [m.code, m]));
+  assert.equal(byCode.TWK.margin, 5);
+  assert.equal(byCode.TWK.status, 'thin');
+  assert.equal(byCode.TIU.margin, -5);
+  assert.equal(byCode.TIU.status, 'fail');
+  assert.equal(byCode.TIU.pointsNeeded, 5);
+  assert.equal(byCode.TKP.margin, 14);
+  assert.equal(byCode.TKP.status, 'safe');
+  assert.equal(margins.weakest.code, 'TIU');
+
+  // Imperfect IDs mencakup semua yang tidak bernilai 5
+  const imperfect = getImperfectQuestionIds(attempt, resolveQuestionsByIds);
+  assert.equal(imperfect.length, (30 - 14) + (35 - 15) + 45);
+
+  const retryPkg = buildCustomPackage({
+    kind: 'retry',
+    questionIds: imperfect,
+    title: 'Latih Ulang'
+  });
+  assert.equal(retryPkg.id, 'custom-retry');
+  assert.equal(retryPkg.questionIds.length, imperfect.length);
+
+  // Sesi drill custom-* tidak menggeser grafik tren simulasi, tapi masuk penguasaan sub-materi
+  const subIds = getQuestionIdsBySubtopic('TWK', 'Integritas');
+  assert.equal(subIds.length, 7);
+  const drillAttempt = scoreExamSession({
+    questions: resolveQuestionsByIds(subIds),
+    answers: {},
+    packageInfo: { id: 'custom-subtopic', title: 'Drill Integritas', mode: 'study', isFullSkd: false }
+  });
+  const analytics = computeProgressAnalytics([attempt, drillAttempt]);
+  assert.equal(analytics.totalAttempts, 2);
+  assert.equal(analytics.scoredAttemptsCount, 1);
+  assert.equal(analytics.drillAttemptsCount, 1);
+  assert.equal(analytics.trendSeries.length, 1);
+
+  const recos = getStudyRecommendations(analytics.subtopicMastery, 3);
+  assert.equal(recos.length, 3);
+  assert.ok(recos[0].pct <= recos[1].pct && recos[1].pct <= recos[2].pct);
+
+  const allSubs = listAllSubtopics();
+  assert.equal(allSubs.length, 19);
+  const catalog = buildFullSubtopicCatalog(allSubs, []);
+  assert.equal(catalog.length, 19);
+  assert.ok(catalog.every((c) => c.status === 'untested'));
+});
+
+test('Prioritas B & C: statistik per paket, target & countdown, streak heatmap, waktu per soal, cakupan bank, & kompatibilitas mundur', async () => {
+  const {
+    computePackageStats,
+    computeExamCountdown,
+    computePracticeStreak,
+    computeQuestionTimingSummary,
+    computeBankCoverage
+  } = await import('../js/engine/insights.js');
+
+  const storage = createMockStorage();
+  saveSettings(
+    { participantName: 'Phillip', targetScore: 420, examDate: '2027-01-15', theme: 'dark' },
+    storage
+  );
+  const loadedSettings = getSettings(storage);
+  assert.equal(loadedSettings.targetScore, 420);
+  assert.equal(loadedSettings.examDate, '2027-01-15');
+  assert.equal(loadedSettings.theme, 'dark');
+
+  const countdown = computeExamCountdown('2027-01-15', new Date(2027, 0, 5, 9, 0, 0));
+  assert.equal(countdown.daysLeft, 10);
+  assert.equal(countdown.badge, 'H-10');
+
+  const sprintQs = resolveQuestionsByIds(buildSessionQuestions('skd-sprint-30'));
+  const timeSpent = {};
+  const answers = {};
+  sprintQs.forEach((q, idx) => {
+    timeSpent[q.id] = 30 + idx * 3;
+    answers[q.id] = q.category === 'TKP' ? q.options[0].key : q.answer;
+  });
+
+  const timedAttempt = scoreExamSession({
+    questions: sprintQs,
+    answers,
+    timeSpent,
+    packageInfo: { id: 'skd-sprint-30', title: 'Sprint 30', isFullSkd: false },
+    completedAt: '2026-12-03T10:00:00.000Z'
+  });
+  assert.ok(timedAttempt.timeSpent);
+  assert.equal(typeof timedAttempt.subtests.TWK.avgSecondsPerQuestion, 'number');
+
+  const timingSummary = computeQuestionTimingSummary(timedAttempt, sprintQs);
+  assert.ok(timingSummary);
+  assert.equal(timingSummary.slowest.length, 5);
+  assert.ok(timingSummary.slowest[0].seconds >= timingSummary.slowest[4].seconds);
+
+  // Riwayat lama tanpa field timeSpent harus tetap aman (mengembalikan null tanpa error)
+  const legacyAttempt = { ...timedAttempt, id: 'legacy-1', completedAt: '2026-12-04T10:00:00.000Z' };
+  delete legacyAttempt.timeSpent;
+  assert.equal(computeQuestionTimingSummary(legacyAttempt, sprintQs), null);
+
+  const pkgStats = computePackageStats([timedAttempt, legacyAttempt]);
+  assert.equal(pkgStats['skd-sprint-30'].count, 2);
+
+  const streak = computePracticeStreak([timedAttempt, legacyAttempt], {
+    weeks: 8,
+    now: new Date('2026-12-04T15:00:00.000Z')
+  });
+  assert.equal(streak.currentStreak, 2);
+  assert.equal(streak.longestStreak, 2);
+  assert.equal(streak.cells.length, 56);
+
+  const coverage = computeBankCoverage(ALL_QUESTIONS, [timedAttempt]);
+  assert.equal(coverage.seenCount, 30);
+  assert.equal(coverage.unseenCount, 95);
+});

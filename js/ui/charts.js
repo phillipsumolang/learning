@@ -1,4 +1,5 @@
 import { FORMATION_PROFILES } from '../config.js';
+import { buildFullSubtopicCatalog } from '../engine/insights.js';
 
 function escapeHtml(value) {
   return String(value ?? '')
@@ -18,9 +19,9 @@ function formatShortDate(iso) {
 }
 
 /**
- * Mengambil seri titik untuk mode metrik tertentu ('TOTAL' | 'TWK' | 'TIU' | 'TKP')
- * Jika paket ujian bukan 110 soal penuh (mis. Sprint), nilai dinormalisasi ke skala standar BKN
- * agar grafik tetap sebanding dengan garis ambang batas resmi, sambil menampilkan skor asli di keterangan.
+ * Mengambil seri titik untuk mode metrik tertentu ('TOTAL' | 'TWK' | 'TIU' | 'TKP').
+ * Paket non-110 (mis. Sprint 30) dinormalisasi ke skala standar BKN agar sebanding dengan
+ * garis ambang resmi, sambil tetap menampilkan skor asli pada keterangan.
  */
 function extractMetricPoints(trendSeries, metric, formationId = 'umum') {
   const formation = FORMATION_PROFILES[formationId] || FORMATION_PROFILES.umum;
@@ -100,7 +101,7 @@ function extractMetricPoints(trendSeries, metric, formationId = 'umum') {
     };
   }
 
-  // Default: TOTAL (skala 0-550)
+  // Default: TOTAL (skala 0–550)
   const pts = trendSeries.map((item, idx) => {
     const scaled = item.maxTotalScore === 550
       ? item.totalScore
@@ -118,23 +119,34 @@ function extractMetricPoints(trendSeries, metric, formationId = 'umum') {
     };
   });
 
-  const minReference =
-    formation.minTotal ||
-    (formation.thresholds.TWK + formation.thresholds.TIU + formation.thresholds.TKP) ||
-    311;
+  const subtestSum =
+    (formation.thresholds.TWK || 0) +
+    (formation.thresholds.TIU || 0) +
+    (formation.thresholds.TKP || 0);
+  const hasCumulativeThreshold = Boolean(formation.minTotal);
+  const minReference = formation.minTotal || subtestSum || 311;
+  const thresholdLabel = hasCumulativeThreshold
+    ? `Ambang Kumulatif (${minReference})`
+    : `Jumlah Ambang Subtes (${minReference})`;
 
   return {
     points: pts,
     maxY: 550,
     threshold: minReference,
-    thresholdLabel: `Total Ambang Minimal (${minReference})`
+    thresholdLabel
   };
 }
 
 /**
- * Merender grafik SVG tren nilai yang responsif dan interaktif
+ * Merender grafik SVG tren nilai yang responsif, interaktif, & adaptif tema gelap
  */
-export function renderScoreTrendChart(container, trendSeries, metric = 'TOTAL', formationId = 'umum') {
+export function renderScoreTrendChart(
+  container,
+  trendSeries,
+  metric = 'TOTAL',
+  formationId = 'umum',
+  { targetScore = null } = {}
+) {
   const { points, maxY, threshold, thresholdLabel } = extractMetricPoints(
     trendSeries,
     metric,
@@ -145,7 +157,7 @@ export function renderScoreTrendChart(container, trendSeries, metric = 'TOTAL', 
     container.innerHTML = `
       <div class="empty-state" style="padding: 2rem 1rem;">
         <p class="empty-state__desc" style="margin-bottom:0;">
-          Belum ada data ujian untuk kategori <strong>${escapeHtml(metric)}</strong>. Selesaikan minimal satu latihan untuk melihat kurva perkembangan nilai.
+          Belum ada data simulasi untuk kategori <strong>${escapeHtml(metric)}</strong>. Selesaikan minimal satu paket simulasi untuk melihat kurva perkembangan nilai.
         </p>
       </div>
     `;
@@ -153,7 +165,7 @@ export function renderScoreTrendChart(container, trendSeries, metric = 'TOTAL', 
   }
 
   const width = 680;
-  const height = 260;
+  const height = 250;
   const padLeft = 48;
   const padRight = 38;
   const padTop = 26;
@@ -173,6 +185,9 @@ export function renderScoreTrendChart(container, trendSeries, metric = 'TOTAL', 
 
   const yTicks = [0, Math.round(maxY * 0.25), Math.round(maxY * 0.5), Math.round(maxY * 0.75), maxY];
   const thresholdY = toY(threshold);
+  const showTargetLine =
+    metric === 'TOTAL' && typeof targetScore === 'number' && targetScore > 0 && targetScore <= maxY;
+  const targetY = showTargetLine ? toY(targetScore) : null;
 
   const coords = points.map((pt, i) => ({
     ...pt,
@@ -192,28 +207,36 @@ export function renderScoreTrendChart(container, trendSeries, metric = 'TOTAL', 
     .map((tick) => {
       const y = Math.round(toY(tick) * 10) / 10;
       return `
-        <line x1="${padLeft}" y1="${y}" x2="${width - padRight}" y2="${y}" stroke="#E4E1D8" stroke-width="1" />
-        <text x="${padLeft - 8}" y="${y + 4}" text-anchor="end" font-size="11.5" font-family="JetBrains Mono, monospace" fill="#64748B">${tick}</text>
+        <line x1="${padLeft}" y1="${y}" x2="${width - padRight}" y2="${y}" stroke="var(--border-subtle)" stroke-width="1" />
+        <text x="${padLeft - 8}" y="${y + 4}" text-anchor="end" font-size="11.5" font-family="JetBrains Mono, monospace" fill="var(--ink-muted)">${tick}</text>
       `;
     })
     .join('');
+
+  // Bila baru 1 percobaan, gambar garis referensi halus agar titik awal punya konteks visual
+  const singleBaselineSvg =
+    coords.length === 1
+      ? `<line x1="${padLeft}" y1="${coords[0].y}" x2="${width - padRight}" y2="${coords[0].y}" stroke="var(--accent-primary)" stroke-opacity="0.28" stroke-width="1.5" stroke-dasharray="3,4" />`
+      : '';
 
   const xLabelsStep = Math.max(1, Math.ceil(coords.length / 7));
   const pointsSvg = coords
     .map((c, idx) => {
       const showXLabel = idx % xLabelsStep === 0 || idx === coords.length - 1;
-      const dotColor = c.passed ? '#0F766E' : '#BE123C';
+      const dotColor = c.passed ? 'var(--accent-primary)' : 'var(--status-danger)';
       let xAnchor = 'middle';
       if (coords.length > 1 && idx === 0) xAnchor = 'start';
       if (coords.length > 1 && idx === coords.length - 1) xAnchor = 'end';
+      const r = coords.length === 1 ? 6.5 : 5.5;
       return `
         <g class="chart-point-group" data-idx="${idx}" tabindex="0" role="button" aria-label="Ujian ke-${c.seq}: ${escapeHtml(c.rawLabel)}" style="cursor:pointer;">
-          <circle cx="${c.x}" cy="${c.y}" r="12" fill="transparent" />
-          <circle cx="${c.x}" cy="${c.y}" r="5.5" fill="#FFFFFF" stroke="${dotColor}" stroke-width="2.5" />
-          <text x="${c.x}" y="${c.y - 10}" text-anchor="middle" font-size="11.5" font-weight="700" font-family="JetBrains Mono, monospace" fill="#14213D">${c.value}</text>
+          <circle cx="${c.x}" cy="${c.y}" r="14" fill="transparent" />
+          ${coords.length === 1 ? `<circle cx="${c.x}" cy="${c.y}" r="12" fill="${dotColor}" fill-opacity="0.14" />` : ''}
+          <circle cx="${c.x}" cy="${c.y}" r="${r}" fill="var(--bg-surface)" stroke="${dotColor}" stroke-width="2.5" />
+          <text x="${c.x}" y="${c.y - 11}" text-anchor="middle" font-size="11.5" font-weight="700" font-family="JetBrains Mono, monospace" fill="var(--ink-primary)">${c.value}</text>
           ${
             showXLabel
-              ? `<text x="${c.x}" y="${height - 12}" text-anchor="${xAnchor}" font-size="11" font-family="JetBrains Mono, monospace" fill="#64748B">#${c.seq} (${escapeHtml(c.dateLabel)})</text>`
+              ? `<text x="${c.x}" y="${height - 12}" text-anchor="${xAnchor}" font-size="11" font-family="JetBrains Mono, monospace" fill="var(--ink-muted)">#${c.seq} (${escapeHtml(c.dateLabel)})</text>`
               : ''
           }
         </g>
@@ -222,29 +245,42 @@ export function renderScoreTrendChart(container, trendSeries, metric = 'TOTAL', 
     .join('');
 
   const latest = coords[coords.length - 1];
+  const singleNoteHtml =
+    coords.length === 1
+      ? `<div class="chart-single-note">Titik awal tercatat. Selesaikan <strong>1 simulasi lagi</strong> untuk melihat arah kurva kenaikan skor Anda.</div>`
+      : '';
 
   container.innerHTML = `
     <div class="svg-chart-wrap">
       <svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Grafik tren perkembangan nilai ujian CPNS">
         <defs>
           <linearGradient id="trendAreaFill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="#0F766E" stop-opacity="0.18" />
-            <stop offset="100%" stop-color="#0F766E" stop-opacity="0.01" />
+            <stop offset="0%" stop-color="var(--accent-primary)" stop-opacity="0.2" />
+            <stop offset="100%" stop-color="var(--accent-primary)" stop-opacity="0.01" />
           </linearGradient>
         </defs>
         ${gridLinesSvg}
         ${
           threshold > 0
             ? `
-          <line x1="${padLeft}" y1="${thresholdY}" x2="${width - padRight}" y2="${thresholdY}" stroke="#B45309" stroke-width="1.5" stroke-dasharray="5,4" />
-          <text x="${width - padRight - 4}" y="${Math.max(14, thresholdY - 6)}" text-anchor="end" font-size="11" font-weight="600" fill="#B45309">${escapeHtml(thresholdLabel)}</text>
+          <line x1="${padLeft}" y1="${thresholdY}" x2="${width - padRight}" y2="${thresholdY}" stroke="var(--status-flag)" stroke-width="1.5" stroke-dasharray="5,4" />
+          <text x="${width - padRight - 4}" y="${Math.max(14, thresholdY - 6)}" text-anchor="end" font-size="11" font-weight="600" fill="var(--status-flag)">${escapeHtml(thresholdLabel)}</text>
         `
             : ''
         }
+        ${
+          showTargetLine
+            ? `
+          <line x1="${padLeft}" y1="${targetY}" x2="${width - padRight}" y2="${targetY}" stroke="var(--status-info)" stroke-width="1.5" stroke-dasharray="3,3" />
+          <text x="${padLeft + 4}" y="${Math.max(14, targetY - 6)}" text-anchor="start" font-size="11" font-weight="600" fill="var(--status-info)">Target Anda (${targetScore})</text>
+        `
+            : ''
+        }
+        ${singleBaselineSvg}
         ${areaPath ? `<path d="${areaPath}" fill="url(#trendAreaFill)" />` : ''}
         ${
           coords.length > 1
-            ? `<polyline fill="none" stroke="#0F766E" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="${polylinePoints}" />`
+            ? `<polyline fill="none" stroke="var(--accent-primary)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="${polylinePoints}" />`
             : ''
         }
         ${pointsSvg}
@@ -253,6 +289,7 @@ export function renderScoreTrendChart(container, trendSeries, metric = 'TOTAL', 
     <div class="chart-tooltip" id="trend-chart-caption">
       Ujian #${latest.seq} (${escapeHtml(latest.dateLabel)}) • ${escapeHtml(latest.packageTitle)} — Skor: <strong>${escapeHtml(latest.rawLabel)}</strong> (${latest.passed ? 'Memenuhi Ambang' : 'Di Bawah Ambang'})
     </div>
+    ${singleNoteHtml}
   `;
 
   const captionEl = container.querySelector('#trend-chart-caption');
@@ -270,10 +307,23 @@ export function renderScoreTrendChart(container, trendSeries, metric = 'TOTAL', 
 }
 
 /**
- * Merender daftar bar penguasaan per sub-materi (diurutkan dari yang perlu peningkatan)
+ * A4: Peta penguasaan seluruh sub-materi lengkap dengan tab per subtes,
+ * label status (Lemah / Cukup / Kuat / Belum diuji), dan tombol "Latih".
  */
-export function renderSubtopicMastery(container, subtopicMastery = []) {
-  if (!subtopicMastery || subtopicMastery.length === 0) {
+export function renderSubtopicMastery(
+  container,
+  subtopicMastery = [],
+  { allSubtopics = [], onPracticeSubtopic = null } = {}
+) {
+  const catalog =
+    allSubtopics.length > 0
+      ? buildFullSubtopicCatalog(allSubtopics, subtopicMastery)
+      : subtopicMastery.map((m) => ({
+          ...m,
+          status: m.pct < 60 ? 'weak' : m.pct < 80 ? 'ok' : 'strong'
+        }));
+
+  if (catalog.length === 0) {
     container.innerHTML = `
       <div class="empty-state" style="padding: 2rem 1rem;">
         <p class="empty-state__desc" style="margin-bottom:0;">
@@ -284,31 +334,184 @@ export function renderSubtopicMastery(container, subtopicMastery = []) {
     return;
   }
 
-  const rowsHtml = subtopicMastery
-    .slice(0, 10)
-    .map((item) => {
-      const isWeak = item.pct < 60;
-      const fillWidth = item.pct <= 0 ? 0 : Math.max(4, item.pct);
-      return `
-        <div class="topic-row">
-          <div class="topic-row__meta">
-            <span><strong>${escapeHtml(item.category)}</strong> • ${escapeHtml(item.subtopic)}</span>
-            <span class="mono-num">${item.pct}% (${item.earned}/${item.max} poin)</span>
+  let activeTab = 'ALL'; // 'ALL' | 'TWK' | 'TIU' | 'TKP'
+
+  const statusOrder = { weak: 0, ok: 1, untested: 2, strong: 3 };
+  const statusLabel = {
+    weak: 'Perlu Fokus',
+    ok: 'Cukup',
+    strong: 'Kuat',
+    untested: 'Belum Diuji'
+  };
+  const statusTagClass = {
+    weak: 'tag--fail',
+    ok: 'tag--warn',
+    strong: 'tag--pass',
+    untested: 'tag--neutral'
+  };
+
+  const counts = {
+    weak: catalog.filter((c) => c.status === 'weak').length,
+    ok: catalog.filter((c) => c.status === 'ok').length,
+    strong: catalog.filter((c) => c.status === 'strong').length,
+    untested: catalog.filter((c) => c.status === 'untested').length
+  };
+
+  const render = () => {
+    const visible = catalog
+      .filter((item) => activeTab === 'ALL' || item.category === activeTab)
+      .sort((a, b) => {
+        if (statusOrder[a.status] !== statusOrder[b.status]) {
+          return statusOrder[a.status] - statusOrder[b.status];
+        }
+        return (a.pct ?? 999) - (b.pct ?? 999);
+      });
+
+    const rowsHtml = visible
+      .map((item) => {
+        const isUntested = item.status === 'untested';
+        const fillWidth = isUntested || item.pct <= 0 ? 0 : Math.max(4, item.pct);
+        const fillClass =
+          item.status === 'weak'
+            ? 'progress-bar-fill--fail'
+            : item.status === 'ok'
+            ? 'progress-bar-fill--warn'
+            : '';
+
+        const scoreText = isUntested
+          ? `${item.bankCount || 0} soal tersedia`
+          : `${item.pct}% (${item.earned}/${item.max})`;
+
+        return `
+          <div class="topic-row">
+            <div class="topic-row__meta">
+              <div class="topic-row__title">
+                <span class="tag tag--neutral topic-row__cat">${escapeHtml(item.category)}</span>
+                <span>${escapeHtml(item.subtopic)}</span>
+              </div>
+              <div class="topic-row__right">
+                <span class="tag ${statusTagClass[item.status]}">${statusLabel[item.status]}</span>
+                <span class="mono-num topic-row__score">${escapeHtml(scoreText)}</span>
+                ${
+                  onPracticeSubtopic
+                    ? `<button type="button" class="btn btn--secondary btn--xs" data-practice-cat="${escapeHtml(item.category)}" data-practice-sub="${escapeHtml(item.subtopic)}">Latih</button>`
+                    : ''
+                }
+              </div>
+            </div>
+            <div class="progress-bar-track">
+              <div class="progress-bar-fill ${fillClass}" style="width: ${fillWidth}%;"></div>
+            </div>
           </div>
-          <div class="progress-bar-track">
-            <div class="progress-bar-fill ${isWeak ? 'progress-bar-fill--fail' : ''}" style="width: ${fillWidth}%;"></div>
-          </div>
-        </div>
-      `;
+        `;
+      })
+      .join('');
+
+    container.innerHTML = `
+      <div class="mastery-summary-pills">
+        <span class="tag tag--fail">${counts.weak} Perlu Fokus (&lt;60%)</span>
+        <span class="tag tag--warn">${counts.ok} Cukup (60–79%)</span>
+        <span class="tag tag--pass">${counts.strong} Kuat (&ge;80%)</span>
+        ${counts.untested > 0 ? `<span class="tag tag--neutral">${counts.untested} Belum Diuji</span>` : ''}
+      </div>
+
+      <div class="chart-tabs mastery-tabs" role="tablist" aria-label="Filter Kategori Sub-Materi">
+        ${['ALL', 'TWK', 'TIU', 'TKP']
+          .map(
+            (tab) =>
+              `<button type="button" role="tab" data-mastery-tab="${tab}" aria-selected="${tab === activeTab}">${tab === 'ALL' ? `Semua (${catalog.length})` : tab}</button>`
+          )
+          .join('')}
+      </div>
+
+      <div class="topic-list topic-list--scrollable">
+        ${rowsHtml}
+      </div>
+    `;
+
+    container.querySelectorAll('[data-mastery-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        activeTab = btn.getAttribute('data-mastery-tab');
+        render();
+      });
+    });
+
+    if (onPracticeSubtopic) {
+      container.querySelectorAll('[data-practice-cat]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          onPracticeSubtopic(
+            btn.getAttribute('data-practice-cat'),
+            btn.getAttribute('data-practice-sub')
+          );
+        });
+      });
+    }
+  };
+
+  render();
+}
+
+/**
+ * C2: Merender kalender konsistensi latihan (heatmap 8 minggu + streak harian)
+ */
+export function renderPracticeStreak(container, streak) {
+  if (!container || !streak) return;
+
+  const dayNames = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+  const cellsHtml = streak.cells
+    .map((cell) => {
+      let levelClass = 'streak-cell--0';
+      if (cell.isFuture) levelClass = 'streak-cell--future';
+      else if (cell.count >= 3) levelClass = 'streak-cell--3';
+      else if (cell.count === 2) levelClass = 'streak-cell--2';
+      else if (cell.count === 1) levelClass = 'streak-cell--1';
+
+      const todayClass = cell.isToday ? 'streak-cell--today' : '';
+      const tip = cell.isFuture
+        ? cell.label
+        : cell.count > 0
+        ? `${cell.label}: ${cell.count} latihan selesai`
+        : `${cell.label}: belum latihan`;
+
+      return `<span class="streak-cell ${levelClass} ${todayClass}" title="${escapeHtml(tip)}" aria-label="${escapeHtml(tip)}"></span>`;
     })
     .join('');
 
   container.innerHTML = `
-    <p style="font-size: var(--text-xs); color: var(--ink-muted); margin-bottom: var(--space-3);">
-      Diurutkan dari topik dengan persentase poin terendah agar Anda tahu fokus belajar berikutnya:
-    </p>
-    <div class="topic-list">
-      ${rowsHtml}
+    <div class="streak-stats">
+      <div>
+        <span class="streak-stats__num mono-num">${streak.currentStreak} hari</span>
+        <span class="streak-stats__lbl">Beruntun saat ini</span>
+      </div>
+      <div>
+        <span class="streak-stats__num mono-num">${streak.longestStreak} hari</span>
+        <span class="streak-stats__lbl">Rekor terpanjang</span>
+      </div>
+      <div>
+        <span class="streak-stats__num mono-num">${streak.activeDaysTotal} hari</span>
+        <span class="streak-stats__lbl">Total hari aktif</span>
+      </div>
+    </div>
+
+    <div class="streak-heatmap-wrap">
+      <div class="streak-day-labels" aria-hidden="true">
+        ${dayNames.map((d) => `<span>${d}</span>`).join('')}
+      </div>
+      <div class="streak-grid" style="--streak-weeks: ${streak.weeks};" role="group" aria-label="Aktivitas latihan ${streak.weeks} minggu terakhir">
+        ${cellsHtml}
+      </div>
+    </div>
+
+    <div class="streak-legend">
+      <span>Aktivitas ${streak.weeks} minggu terakhir</span>
+      <span class="streak-legend__scale">
+        <span>0</span>
+        <i class="streak-cell streak-cell--0"></i>
+        <i class="streak-cell streak-cell--1"></i>
+        <i class="streak-cell streak-cell--2"></i>
+        <i class="streak-cell streak-cell--3"></i>
+        <span>3+</span>
+      </span>
     </div>
   `;
 }

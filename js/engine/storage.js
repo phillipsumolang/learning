@@ -47,22 +47,39 @@ function safeWriteJson(key, value, customStorage) {
   backend.setItem(key, JSON.stringify(value));
 }
 
+const THEME_OPTIONS = ['auto', 'light', 'dark'];
+
+function normalizeTargetScore(value) {
+  if (value === null || value === undefined || value === '') return null;
+  const num = Math.round(Number(value));
+  if (!Number.isFinite(num) || num < 1) return null;
+  return Math.min(550, num);
+}
+
+function normalizeExamDate(value) {
+  if (typeof value !== 'string') return '';
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : '';
+}
+
+function normalizeSettings(data = {}) {
+  return {
+    formationId: FORMATION_PROFILES[data.formationId] ? data.formationId : 'umum',
+    participantName:
+      typeof data.participantName === 'string' ? data.participantName.trim().slice(0, 50) : '',
+    targetScore: normalizeTargetScore(data.targetScore),
+    examDate: normalizeExamDate(data.examDate),
+    theme: THEME_OPTIONS.includes(data.theme) ? data.theme : 'auto'
+  };
+}
+
 export function getSettings(customStorage) {
   const data = safeReadJson(STORAGE_KEYS.SETTINGS, {}, customStorage);
-  const formationId = FORMATION_PROFILES[data.formationId] ? data.formationId : 'umum';
-  const participantName =
-    typeof data.participantName === 'string' ? data.participantName.trim().slice(0, 50) : '';
-  return { formationId, participantName };
+  return normalizeSettings(data && typeof data === 'object' ? data : {});
 }
 
 export function saveSettings(partial, customStorage) {
   const current = getSettings(customStorage);
-  const next = { ...current, ...partial };
-  if (!FORMATION_PROFILES[next.formationId]) {
-    next.formationId = 'umum';
-  }
-  next.participantName =
-    typeof next.participantName === 'string' ? next.participantName.trim().slice(0, 50) : '';
+  const next = normalizeSettings({ ...current, ...partial });
   safeWriteJson(STORAGE_KEYS.SETTINGS, next, customStorage);
   return next;
 }

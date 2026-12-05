@@ -44,6 +44,13 @@
   <link rel="stylesheet" href="./css/tokens.css" />
   <link rel="stylesheet" href="./css/layout.css" />
   <link rel="stylesheet" href="./css/components.css" />
+  <script>
+    try {
+      const s = JSON.parse(localStorage.getItem('cpns_cat_settings_v1') || '{}');
+      const d = s.theme === 'dark' || (s.theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+      if (d) document.documentElement.setAttribute('data-theme', 'dark');
+    } catch {}
+  </script>
 </head>
 <body>
   <div class="app-shell">
@@ -73,6 +80,15 @@
           <button type="button" class="main-nav__btn" id="nav-btn-share-site">
             <span class="nav-label-desktop">Bagikan Link</span>
             <span class="nav-label-mobile">Bagikan</span>
+          </button>
+          <button
+            type="button"
+            class="main-nav__btn main-nav__btn--icon"
+            id="nav-btn-theme"
+            aria-label="Ganti tema tampilan"
+            title="Ganti tema terang / gelap"
+          >
+            <span id="nav-theme-icon" aria-hidden="true">◐</span>
           </button>
         </nav>
       </div>

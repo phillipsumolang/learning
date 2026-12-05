@@ -164,3 +164,53 @@ export function buildSessionQuestions(packageId) {
 export function resolveQuestionsByIds(questionIds = []) {
   return questionIds.map((id) => QUESTION_BY_ID.get(id)).filter(Boolean);
 }
+
+export const CUSTOM_PACKAGE_PREFIX = 'custom-';
+
+export function isCustomPackageId(packageId) {
+  return typeof packageId === 'string' && packageId.startsWith(CUSTOM_PACKAGE_PREFIX);
+}
+
+/**
+ * Daftar seluruh sub-materi di bank soal (urut sesuai kisi-kisi TWK → TIU → TKP)
+ */
+export function listAllSubtopics() {
+  const map = new Map();
+  for (const q of ALL_QUESTIONS) {
+    const key = `${q.category}::${q.subtopic}`;
+    if (!map.has(key)) {
+      map.set(key, { category: q.category, subtopic: q.subtopic, total: 0 });
+    }
+    map.get(key).total += 1;
+  }
+  return Array.from(map.values());
+}
+
+export function getQuestionIdsBySubtopic(category, subtopic) {
+  return ALL_QUESTIONS.filter((q) => q.category === category && q.subtopic === subtopic).map(
+    (q) => q.id
+  );
+}
+
+/**
+ * Membuat paket latihan dinamis (tidak tampil di grid paket) dari daftar ID soal.
+ * kind: 'subtopic' | 'retry' | 'unseen'
+ */
+export function buildCustomPackage({ kind = 'practice', questionIds = [], title = 'Latihan Khusus' }) {
+  const qs = resolveQuestionsByIds([...new Set(questionIds)]);
+  const counts = { TWK: 0, TIU: 0, TKP: 0 };
+  for (const q of qs) counts[q.category] += 1;
+  // Urutkan TWK → TIU → TKP seperti format CAT resmi
+  const order = { TWK: 0, TIU: 1, TKP: 2 };
+  const sorted = [...qs].sort((a, b) => order[a.category] - order[b.category]);
+  return {
+    id: `${CUSTOM_PACKAGE_PREFIX}${kind}`,
+    title,
+    counts,
+    isFullSkd: false,
+    randomize: false,
+    allowStudyMode: true,
+    durationMinutes: Math.max(5, Math.ceil(sorted.length * (100 / 110))),
+    questionIds: sorted.map((q) => q.id)
+  };
+}

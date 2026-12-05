@@ -1,5 +1,10 @@
 import { resolveQuestionsByIds } from '../data/packages.js';
-import { evaluateSingleQuestion } from '../engine/scoring.js';
+import { evaluateSingleQuestion, isPracticeDrillAttempt } from '../engine/scoring.js';
+import {
+  computeThresholdMargins,
+  getImperfectQuestionIds,
+  computeQuestionTimingSummary
+} from '../engine/insights.js';
 
 function escapeHtml(value) {
   return String(value ?? '')
@@ -33,16 +38,40 @@ function formatFullDateTime(iso) {
 export function renderReviewView(
   container,
   attempt,
-  { onBackToHome, onGoToProgress, onRetakePackage, onShareAttempt }
+  {
+    onBackToHome,
+    onGoToProgress,
+    onRetakePackage,
+    onShareAttempt,
+    onRetryImperfect,
+    onPracticeSubtopic
+  }
 ) {
   const questions = resolveQuestionsByIds(attempt.questionIds);
   const flaggedSet = new Set(attempt.flagged || []);
+  const isDrill = isPracticeDrillAttempt(attempt);
+  const margins = computeThresholdMargins(attempt);
+  const marginByCode = Object.fromEntries(margins.items.map((m) => [m.code, m]));
+  const imperfectIds = getImperfectQuestionIds(attempt, resolveQuestionsByIds);
+  const timingSummary = computeQuestionTimingSummary(attempt, questions);
+
   const avgSecPerQuestion =
     attempt.totalQuestions > 0
       ? Math.round((attempt.elapsedSeconds || 0) / attempt.totalQuestions)
       : 0;
 
-  let activeFilter = 'all'; // 'all' | 'imperfect' | 'flagged' | 'TWK' | 'TIU' | 'TKP'
+  let activeFilter = 'all'; // default tetap 'all' sesuai preferensi pengguna
+
+  const entries = questions.map((q, idx) => ({
+    q,
+    number: idx + 1,
+    outcome: evaluateSingleQuestion(q, attempt.answers?.[q.id] || null),
+    isFlagged: flaggedSet.has(q.id),
+    spentSec:
+      attempt.timeSpent && Number.isFinite(Number(attempt.timeSpent[q.id]))
+        ? Math.round(Number(attempt.timeSpent[q.id]))
+        : null
+  }));
 
   const subtestCardsHtml = ['TWK', 'TIU', 'TKP']
     .map((code) => {
@@ -63,15 +92,29 @@ export function renderReviewView(
       }
 
       const pct = st.maxScore > 0 ? Math.round((st.score / st.maxScore) * 100) : 0;
-      const passBadge =
-        st.threshold > 0
-          ? `<span class="tag ${st.passed ? 'tag--pass' : 'tag--fail'}">${st.passed ? 'Lulus Ambang' : 'Belum Lulus'}</span>`
-          : `<span class="tag tag--neutral">Tanpa Ambang Khusus</span>`;
+      const m = marginByCode[code];
+      let passBadge = `<span class="tag tag--neutral">Tanpa Ambang Khusus</span>`;
+      if (isDrill) {
+        passBadge = `<span class="tag tag--neutral">${pct}% Poin</span>`;
+      } else if (st.threshold > 0) {
+        if (!st.passed) {
+          passBadge = `<span class="tag tag--fail">Belum Lulus</span>`;
+        } else if (m && m.status === 'thin') {
+          passBadge = `<span class="tag tag--warn">Lulus Tipis (+${m.margin})</span>`;
+        } else {
+          passBadge = `<span class="tag tag--pass">Lulus (+${m ? m.margin : st.score - st.threshold})</span>`;
+        }
+      }
 
       const detailLine =
         code === 'TKP'
-          ? `Opsi Poin 5: ${st.score5Count}/${st.questionCount} • Kosong: ${st.blankCount}`
+          ? `Poin 5: ${st.score5Count}/${st.questionCount} • Kosong: ${st.blankCount}`
           : `Benar: ${st.correctCount} • Salah: ${st.wrongCount} • Kosong: ${st.blankCount}`;
+
+      const marginLine =
+        !isDrill && m && m.margin !== null
+          ? `<div class="subtest-box__margin subtest-box__margin--${m.status}">${escapeHtml(m.questionsHint)}</div>`
+          : '';
 
       return `
         <div class="subtest-box">
@@ -83,21 +126,152 @@ export function renderReviewView(
             ${st.score} <span style="font-size: var(--text-xs); font-weight: 500; color: var(--ink-muted);">/ ${st.maxScore}</span>
           </div>
           <div class="progress-bar-track">
-            <div class="progress-bar-fill ${st.passed ? '' : 'progress-bar-fill--fail'}" style="width: ${pct}%;"></div>
+            <div class="progress-bar-fill ${!isDrill && !st.passed ? 'progress-bar-fill--fail' : m?.status === 'thin' && !isDrill ? 'progress-bar-fill--warn' : ''}" style="width: ${pct}%;"></div>
           </div>
           <div style="font-size: var(--text-xs); color: var(--ink-secondary); display: flex; justify-content: space-between; gap: 0.4rem; flex-wrap: wrap;">
-            <span>Ambang: <strong>${st.threshold}</strong></span>
+            <span>${isDrill ? `Soal: <strong>${st.questionCount}</strong>` : `Ambang: <strong>${st.threshold}</strong>`}</span>
             <span>${detailLine}</span>
           </div>
+          ${marginLine}
         </div>
       `;
     })
     .join('');
 
+  // B1: Peta Nomor Jawaban
+  const answerMapHtml = entries
+    .map(({ q, number, outcome, isFlagged }) => {
+      let cellCls = 'answer-map__cell--blank';
+      let labelStatus = 'Kosong';
+      if (outcome.answered) {
+        if (q.category === 'TKP') {
+          if (outcome.earned === 5) {
+            cellCls = 'answer-map__cell--pass';
+            labelStatus = 'Poin 5';
+          } else if (outcome.earned >= 3) {
+            cellCls = 'answer-map__cell--warn';
+            labelStatus = `Poin ${outcome.earned}`;
+          } else {
+            cellCls = 'answer-map__cell--fail';
+            labelStatus = `Poin ${outcome.earned}`;
+          }
+        } else if (outcome.isOptimal) {
+          cellCls = 'answer-map__cell--pass';
+          labelStatus = 'Benar';
+        } else {
+          cellCls = 'answer-map__cell--fail';
+          labelStatus = 'Salah';
+        }
+      }
+
+      return `
+        <button
+          type="button"
+          class="answer-map__cell ${cellCls}"
+          data-jump-review="${number}"
+          title="No. ${number} (${escapeHtml(q.category)} — ${labelStatus}${isFlagged ? ' • Ragu' : ''})"
+          aria-label="Lompat ke soal nomor ${number}: ${labelStatus}"
+        >
+          ${number}${isFlagged ? '<span class="answer-map__flag" aria-hidden="true">★</span>' : ''}
+        </button>
+      `;
+    })
+    .join('');
+
+  // B2: Rincian per sub-materi untuk ujian ini
+  const attemptTopics = [...(attempt.subtopicStats || [])]
+    .map((s) => ({
+      ...s,
+      pct: s.max > 0 ? Math.round((s.earned / s.max) * 100) : 0
+    }))
+    .sort((a, b) => a.pct - b.pct);
+
+  const subtopicBreakdownHtml =
+    attemptTopics.length > 0
+      ? `
+      <details class="panel-card review-collapsible" open>
+        <summary class="review-collapsible__summary">
+          <span><strong>Rincian Capaian per Sub-Materi</strong> (${attemptTopics.length} topik pada sesi ini)</span>
+          <span class="review-collapsible__chevron" aria-hidden="true">▾</span>
+        </summary>
+        <div class="review-subtopic-grid">
+          ${attemptTopics
+            .map((t) => {
+              const cls = t.pct < 60 ? 'tag--fail' : t.pct < 80 ? 'tag--warn' : 'tag--pass';
+              return `
+                <div class="review-subtopic-card">
+                  <div class="review-subtopic-card__top">
+                    <span class="tag tag--neutral">${escapeHtml(t.category)}</span>
+                    <span class="tag ${cls} mono-num">${t.pct}% (${t.earned}/${t.max})</span>
+                  </div>
+                  <div class="review-subtopic-card__name">${escapeHtml(t.subtopic)}</div>
+                  <div class="review-subtopic-card__foot">
+                    <span style="font-size: var(--text-xs); color: var(--ink-muted);">${t.count} soal di sesi ini</span>
+                    ${
+                      onPracticeSubtopic
+                        ? `<button type="button" class="btn btn--secondary btn--xs" data-practice-cat="${escapeHtml(t.category)}" data-practice-sub="${escapeHtml(t.subtopic)}">Latih Topik</button>`
+                        : ''
+                    }
+                  </div>
+                </div>
+              `;
+            })
+            .join('')}
+        </div>
+      </details>
+    `
+      : '';
+
+  // C3: Panel Analisis Waktu per Soal (hanya tampil bila attempt memiliki data timeSpent)
+  const timingPanelHtml = timingSummary
+    ? `
+      <section class="panel-card review-timing-panel" aria-labelledby="timing-panel-heading">
+        <div class="panel-card__header" style="margin-bottom: var(--space-2);">
+          <h2 class="panel-card__title" id="timing-panel-heading">Analisis Kecepatan Pengerjaan</h2>
+          <span class="section-header__meta">Patokan ideal CAT BKN: ~${timingSummary.idealSecondsPerQuestion} dtk/soal</span>
+        </div>
+        <div class="timing-cat-strip">
+          ${['TWK', 'TIU', 'TKP']
+            .filter((c) => timingSummary.byCategory[c])
+            .map((c) => {
+              const info = timingSummary.byCategory[c];
+              const slow = info.avgSeconds > timingSummary.idealSecondsPerQuestion;
+              return `
+                <div class="timing-cat-pill">
+                  <span><strong>${c}</strong> (${info.count} soal)</span>
+                  <span class="mono-num ${slow ? 'timing-cat-pill--slow' : 'timing-cat-pill--ok'}">
+                    ~${info.avgSeconds} dtk/soal
+                  </span>
+                </div>
+              `;
+            })
+            .join('')}
+        </div>
+        <div class="timing-slowest">
+          <span class="timing-slowest__label">Soal paling menyita waktu:</span>
+          <div class="timing-slowest__chips">
+            ${timingSummary.slowest
+              .map(
+                (s) => `
+                <button type="button" class="btn btn--secondary btn--xs mono-num" data-jump-review="${s.number}">
+                  No. ${s.number} (${s.category}) • ${s.seconds} dtk ${s.isOptimal ? '✓' : '✗'}
+                </button>
+              `
+              )
+              .join('')}
+          </div>
+        </div>
+      </section>
+    `
+    : '';
+
   const participantDisplay = attempt.participantName?.trim() || 'Peserta CPNS';
+  const bannerTagHtml = isDrill
+    ? `<span class="tag tag--primary">SESI LATIHAN FOKUS</span>`
+    : `<span class="tag ${attempt.passedOverall ? 'tag--pass' : 'tag--fail'}">${attempt.passedOverall ? 'MEMENUHI PASSING GRADE' : 'BELUM MEMENUHI PASSING GRADE'}</span>`;
 
   container.innerHTML = `
-    <div class="page-intro">
+    <div class="page-intro" id="review-top-anchor">
       <div class="page-intro__content">
         <h1 class="page-intro__title">Hasil &amp; Pembahasan Ujian</h1>
         <p class="page-intro__desc">
@@ -105,18 +279,21 @@ export function renderReviewView(
         </p>
       </div>
       <div class="page-intro__controls review-intro-actions">
-        <button type="button" class="btn btn--secondary" id="review-btn-share">Bagikan Skor ke Teman</button>
+        ${
+          imperfectIds.length > 0 && onRetryImperfect
+            ? `<button type="button" class="btn btn--primary" id="review-btn-retry-wrong">Latih Ulang ${imperfectIds.length} Soal Salah/Kosong</button>`
+            : ''
+        }
+        <button type="button" class="btn btn--secondary" id="review-btn-share">Bagikan Skor</button>
         <button type="button" class="btn btn--secondary" id="review-btn-retake">Ulangi Paket Ini</button>
         <button type="button" class="btn btn--secondary" id="review-btn-home">Paket Lain</button>
-        <button type="button" class="btn btn--primary" id="review-btn-progress">Lihat Grafik Progress &rarr;</button>
+        <button type="button" class="btn btn--secondary" id="review-btn-progress">Grafik Progress &rarr;</button>
       </div>
     </div>
 
     <div class="score-banner">
       <div class="score-banner__total">
-        <span class="tag ${attempt.passedOverall ? 'tag--pass' : 'tag--fail'}">
-          ${attempt.passedOverall ? 'MEMENUHI PASSING GRADE' : 'BELUM MEMENUHI PASSING GRADE'}
-        </span>
+        ${bannerTagHtml}
         <div class="score-banner__big">${attempt.totalScore}</div>
         <div class="mono-num" style="font-size: var(--text-xs); color: var(--ink-muted);">
           dari maksimal ${attempt.maxTotalScore} poin (${attempt.percentage}%)
@@ -136,6 +313,26 @@ export function renderReviewView(
       </div>
     </div>
 
+    ${timingPanelHtml}
+
+    ${subtopicBreakdownHtml}
+
+    <section class="panel-card answer-map-panel" id="review-answer-map" aria-labelledby="answer-map-heading">
+      <div class="panel-card__header" style="margin-bottom: var(--space-3);">
+        <h2 class="panel-card__title" id="answer-map-heading">Peta Nomor Jawaban (Klik untuk Lompat)</h2>
+        <div class="answer-map__legend">
+          <span><i class="answer-map__swatch answer-map__cell--pass"></i> Benar / TKP 5</span>
+          <span><i class="answer-map__swatch answer-map__cell--warn"></i> TKP 3–4</span>
+          <span><i class="answer-map__swatch answer-map__cell--fail"></i> Salah / TKP 1–2</span>
+          <span><i class="answer-map__swatch answer-map__cell--blank"></i> Kosong</span>
+          <span>★ Ragu</span>
+        </div>
+      </div>
+      <div class="answer-map">
+        ${answerMapHtml}
+      </div>
+    </section>
+
     <div class="section-header">
       <h2 class="section-header__title">Tinjauan Jawaban &amp; Pembahasan Soal</h2>
       <span class="section-header__meta" id="review-count-label"></span>
@@ -143,7 +340,7 @@ export function renderReviewView(
 
     <div class="review-filters" id="review-filter-bar">
       <button type="button" class="btn btn--secondary btn--sm" data-rev-filter="all">Semua (${questions.length})</button>
-      <button type="button" class="btn btn--secondary btn--sm" data-rev-filter="imperfect">Salah / TKP &lt; 5 / Kosong</button>
+      <button type="button" class="btn btn--secondary btn--sm" data-rev-filter="imperfect">Salah / TKP &lt; 5 / Kosong (${imperfectIds.length})</button>
       <button type="button" class="btn btn--secondary btn--sm" data-rev-filter="flagged">Ragu-Ragu (${flaggedSet.size})</button>
       <button type="button" class="btn btn--secondary btn--sm" data-rev-filter="TWK">TWK</button>
       <button type="button" class="btn btn--secondary btn--sm" data-rev-filter="TIU">TIU</button>
@@ -151,15 +348,39 @@ export function renderReviewView(
     </div>
 
     <div id="review-questions-list"></div>
+
+    <div class="back-to-map-wrap">
+      <button type="button" class="btn btn--secondary btn--sm back-to-map-btn" id="btn-back-to-map">
+        &uarr; Ke Peta Nomor Soal
+      </button>
+    </div>
   `;
 
   container.querySelector('#review-btn-home').addEventListener('click', onBackToHome);
   container.querySelector('#review-btn-progress').addEventListener('click', onGoToProgress);
   container.querySelector('#review-btn-retake').addEventListener('click', () => {
-    onRetakePackage(attempt.packageId, attempt.mode);
+    onRetakePackage(attempt.packageId, attempt.mode, attempt);
   });
   container.querySelector('#review-btn-share').addEventListener('click', () => {
     if (onShareAttempt) onShareAttempt(attempt);
+  });
+  container.querySelector('#review-btn-retry-wrong')?.addEventListener('click', () => {
+    if (onRetryImperfect) onRetryImperfect(attempt, imperfectIds);
+  });
+
+  if (onPracticeSubtopic) {
+    container.querySelectorAll('[data-practice-cat]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        onPracticeSubtopic(
+          btn.getAttribute('data-practice-cat'),
+          btn.getAttribute('data-practice-sub')
+        );
+      });
+    });
+  }
+
+  container.querySelector('#btn-back-to-map')?.addEventListener('click', () => {
+    container.querySelector('#review-answer-map')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
 
   const listEl = container.querySelector('#review-questions-list');
@@ -173,19 +394,12 @@ export function renderReviewView(
       btn.classList.toggle('btn--secondary', !active);
     });
 
-    const filtered = questions
-      .map((q, idx) => ({
-        q,
-        number: idx + 1,
-        outcome: evaluateSingleQuestion(q, attempt.answers?.[q.id] || null),
-        isFlagged: flaggedSet.has(q.id)
-      }))
-      .filter((entry) => {
-        if (activeFilter === 'imperfect') return !entry.outcome.isOptimal;
-        if (activeFilter === 'flagged') return entry.isFlagged;
-        if (['TWK', 'TIU', 'TKP'].includes(activeFilter)) return entry.q.category === activeFilter;
-        return true;
-      });
+    const filtered = entries.filter((entry) => {
+      if (activeFilter === 'imperfect') return !entry.outcome.isOptimal;
+      if (activeFilter === 'flagged') return entry.isFlagged;
+      if (['TWK', 'TIU', 'TKP'].includes(activeFilter)) return entry.q.category === activeFilter;
+      return true;
+    });
 
     countLabel.textContent = `Menampilkan ${filtered.length} dari ${questions.length} soal`;
 
@@ -200,7 +414,7 @@ export function renderReviewView(
     }
 
     listEl.innerHTML = filtered
-      .map(({ q, number, outcome, isFlagged }) => {
+      .map(({ q, number, outcome, isFlagged, spentSec }) => {
         let statusTag = '';
         if (!outcome.answered) {
           statusTag = `<span class="tag tag--fail">Tidak Dijawab (0 Poin)</span>`;
@@ -211,6 +425,11 @@ export function renderReviewView(
         } else {
           statusTag = `<span class="tag tag--fail">Salah (0 Poin)</span>`;
         }
+
+        const timeTag =
+          spentSec !== null && spentSec > 0
+            ? `<span class="tag tag--neutral mono-num" title="Waktu pengerjaan soal ini">${spentSec} dtk</span>`
+            : '';
 
         const optionsReviewHtml = q.options
           .map((opt) => {
@@ -252,13 +471,14 @@ export function renderReviewView(
           .join('');
 
         return `
-          <article class="review-card">
+          <article class="review-card" id="review-q-${number}">
             <div class="question-header">
               <div style="display:flex; align-items:center; gap: 0.5rem; flex-wrap: wrap;">
                 <span class="question-header__num">NO. ${number}</span>
                 <span class="tag tag--primary">${escapeHtml(q.category)}</span>
                 <span class="tag tag--neutral">${escapeHtml(q.subtopic)}</span>
                 ${isFlagged ? `<span class="tag tag--warn">★ Ragu-Ragu</span>` : ''}
+                ${timeTag}
               </div>
               ${statusTag}
             </div>
@@ -282,6 +502,28 @@ export function renderReviewView(
       })
       .join('');
   };
+
+  const jumpToQuestionNumber = (num) => {
+    let targetEl = container.querySelector(`#review-q-${num}`);
+    if (!targetEl && activeFilter !== 'all') {
+      activeFilter = 'all';
+      renderFilteredItems();
+      targetEl = container.querySelector(`#review-q-${num}`);
+    }
+    if (targetEl) {
+      targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      targetEl.classList.remove('review-card--flash');
+      // Paksa reflow ringan agar animasi highlight dapat diputar ulang
+      void targetEl.offsetWidth;
+      targetEl.classList.add('review-card--flash');
+    }
+  };
+
+  container.querySelectorAll('[data-jump-review]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      jumpToQuestionNumber(Number(btn.getAttribute('data-jump-review')));
+    });
+  });
 
   filterButtons.forEach((btn) => {
     btn.addEventListener('click', () => {
